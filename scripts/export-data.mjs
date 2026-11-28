@@ -991,23 +991,78 @@ export async function exportData(logger = console) {
  * Astro перезапускает сервер внутри того же процесса (например, после правки конфига),
  * поэтому прежний наблюдатель закрываем — иначе остаётся старый со старым кодом экспорта.
  */
+let failed = false;
+const notify = (title, text) => {
+  if (process.platform !== 'darwin') return;
+  // Текст — аргументами, а не в строке скрипта: кавычки и « » в сообщениях ничего не ломают
+  execFile('osascript', ['-e', 'on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run', title, text], () => {});
+};
+/** Экспорт прошёл: если до этого падал — одно уведомление «База изделий: всё ок», иначе тишина */
+export function notifyDataOk() {
+  if (!failed) return;
+  failed = false;
+  notify('База изделий', 'Всё ок, сайт собран');
+}
+/**
+ * Уведомление macOS об упавшем экспорте: заголовок — сколько проблем, текст — первая. Только при ошибке —
+ * на каждый упавший экспорт, даже с той же ошибкой (владелец так попросил)
+ */
+export function notifyDataError(error) {
+  failed = true;
+  const lines = String(error.message).split('\n');
+  const count = lines[0].match(/проблем: (\d+)/)?.[1];
+  const first = (lines.find((line) => line.startsWith('  - ')) ?? lines[0]).replace(/^\s*-\s*/, '');
+  const title = count ? `База изделий: проблем ${count}` : 'База изделий: ошибка экспорта';
+  notify(title, first.slice(0, 240));
+}
+
+/**
+ * Слепок базы: путь, размер и время изменения каждого файла (без скрытых). Одно действие в Finder/Dropbox —
+ * пачка событий за секунду-две (запись частями, Корзина, служебные атрибуты Dropbox); если слепок не изменился,
+ * повторный экспорт не нужен — иначе дубли в логе и уведомлениях
+ */
+function dataSnapshot(dir) {
+  const parts = [];
+  const walk = (current) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue;
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else {
+        const stat = fs.statSync(full, { throwIfNoEntry: false });
+        if (stat) parts.push(`${path.relative(dir, full)}\t${stat.size}\t${stat.mtimeMs}`);
+      }
+    }
+  };
+  walk(dir);
+  return parts.sort().join('\n');
+}
+
 export function watchData(logger = console) {
   globalThis.__productDataWatcher?.close();
   if (!fs.existsSync(DATA_DIR)) return;
+  const dataDir = fs.realpathSync(DATA_DIR);
   let timer;
   let running = false;
   let again = false;
+  // Экспорт при старте dev уже был — слепок от него
+  let snapshot = dataSnapshot(dataDir);
   // Экспорты не идут параллельно: изменение во время экспорта — ещё один экспорт после него
   const run = async () => {
     if (running) {
       again = true;
       return;
     }
+    const current = dataSnapshot(dataDir);
+    if (current === snapshot) return;
+    snapshot = current;
     running = true;
     try {
       await exportData(logger);
+      notifyDataOk();
     } catch (error) {
       logger.error(error.message);
+      notifyDataError(error);
     } finally {
       running = false;
       if (again) {
@@ -1018,7 +1073,7 @@ export function watchData(logger = console) {
   };
   // Симлинк: следим за настоящей папкой в Dropbox. Скрытые файлы и папки (.idea — WebStorm пишет туда
   // постоянно, .DS_Store, служебные файлы Dropbox) на сайт не влияют — иначе экспорт крутится без конца
-  globalThis.__productDataWatcher = fs.watch(fs.realpathSync(DATA_DIR), { recursive: true }, (_event, file) => {
+  globalThis.__productDataWatcher = fs.watch(dataDir, { recursive: true }, (_event, file) => {
     if (file && String(file).split(/[\\/]/).some((part) => part.startsWith('.'))) return;
     clearTimeout(timer);
     timer = setTimeout(run, 300);

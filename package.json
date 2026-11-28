@@ -3,16 +3,16 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 node scripts/log-run.mjs astro dev",
     "dev:restart": "node scripts/dev-restart.mjs",
     "dev:demo": "DATA_DEMO=1 node scripts/dev-restart.mjs",
-    "start": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
-    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "start": "ASTRO_TELEMETRY_DISABLED=1 node scripts/log-run.mjs astro dev",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 node scripts/log-run.mjs astro build",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
     "posters": "node scripts/generate-posters.mjs",
-    "export-data": "node scripts/export-data.mjs",
-    "deploy": "node scripts/deploy.mjs",
-    "fill-data": "node scripts/fill-data.mjs"
+    "export-data": "node scripts/log-run.mjs node scripts/export-data.mjs",
+    "deploy": "node scripts/log-run.mjs node scripts/deploy.mjs",
+    "fill-data": "node scripts/log-run.mjs node scripts/fill-data.mjs"
   },
   "repository": {
     "type": "git",

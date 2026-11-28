@@ -2,19 +2,29 @@ import { defineConfig } from 'astro/config';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { exportData, watchData } from './scripts/export-data.mjs';
+import { exportData, notifyDataError, watchData } from './scripts/export-data.mjs';
 import { reportBuildSize } from './scripts/build-size.mjs';
 
 /**
  * База изделий (data/ → Dropbox) → src/content/ и public/images/products/. Подробно — в scripts/export-data.mjs.
- * Любая проблема в базе роняет сборку. В dev ещё и следит за data/, так что правки в Dropbox сразу видны на сайте.
+ * Любая проблема в базе роняет сборку. В dev ещё и следит за data/, так что правки в Dropbox сразу видны на сайте;
+ * упал экспорт в dev — уведомление macOS (notifyDataError), пересобралось штатно — тишина. Ошибка при старте dev
+ * сервер не роняет: он поднимается на прошлых данных, а вотчер ждёт исправлений.
  */
 function productData() {
   return {
     name: 'product-data',
     hooks: {
-      'astro:config:setup': async ({ logger }) => {
-        await exportData(logger);
+      'astro:config:setup': async ({ command, logger }) => {
+        try {
+          await exportData(logger);
+        } catch (error) {
+          // build — падает. dev — стартует всё равно: экспорт не применён, сайт на прошлых данных,
+          // вотчер ждёт исправлений и пересоберёт, когда в базе не останется ошибок
+          if (command !== 'dev') throw error;
+          logger.error(error.message);
+          notifyDataError(error);
+        }
       },
       'astro:server:setup': ({ logger }) => {
         watchData(logger);

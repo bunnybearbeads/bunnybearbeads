@@ -5,8 +5,7 @@
  * разобранные товары в data-store.json и при совпадении файлов берёт их оттуда по старой схеме —
  * страницы отдают 404 или падают. Удаляем кэш и запускаем сервер заново.
  *
- * Вне терминала (из скриптов, у Claude) Astro 7 сам уходит в фон: управлять им — `npx astro dev stop | status | logs`.
- * В терминале сервер остаётся на переднем плане, как обычный `npm run dev`.
+ * В терминале сервер остаётся на переднем плане, как обычный `npm run dev`; остановить — Ctrl+C.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -23,5 +22,6 @@ for (const file of ['.astro/data-store.json', 'node_modules/.astro/data-store.js
   fs.rmSync(path.join(ROOT, file), { force: true });
 }
 
-const result = spawnSync('npx', ['astro', 'dev'], { cwd: ROOT, env, stdio: 'inherit' });
+// Через log-run: копия вывода — в .astro/terminal.log
+const result = spawnSync('node', ['scripts/log-run.mjs', 'npx', 'astro', 'dev'], { cwd: ROOT, env, stdio: 'inherit' });
 process.exit(result.status ?? 0);
