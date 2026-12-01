@@ -22,7 +22,7 @@ import {
 import { siteSettings } from '../../config/siteSettings';
 import { LOCATIONS, PARTNER_LOCATIONS, type LocationId } from '../../config/locations';
 import StockNote from './StockNote.astro';
-import type { Photo } from '../../utils/photos';
+import type { Media } from '../../utils/photos';
 import Icon from '../Icon/Icon.astro';
 import Link from '../Link/Link.astro';
 import DottedTitle from '../DottedTitle/DottedTitle.astro';
@@ -41,7 +41,7 @@ const { stock, remake, title, currentLang } = Astro.props;
 const t = useTranslations(currentLang);
 
 interface NoteImage {
-  photo: Photo;
+  media: Media;
   alt: string;
 }
 
@@ -52,12 +52,12 @@ interface NoteData {
 
 function normalizeImages(rawImages: Stock[number]['noteImages'], fallbackTitle: string): NoteImage[] {
   return rawImages.map((img, idx) => {
-    const alt = img.alt
+    const alt = img.type === 'photo' && img.alt
       ? typeof img.alt === 'string'
         ? img.alt
         : localize(img.alt, currentLang)
       : `${fallbackTitle} — ${idx + 1}`;
-    return { photo: img, alt };
+    return { media: img, alt };
   });
 }
 

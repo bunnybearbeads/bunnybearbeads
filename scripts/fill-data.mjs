@@ -1,8 +1,10 @@
 /**
- * `npm run fill-data` — дописывает в JSON изделий и семейств все возможные поля с пустыми значениями
- * и выстраивает их в одном порядке. Заполненное не трогает.
+ * `npm run fill-data` — приводит JSON изделий и семейств к одному виду: порядок полей, старые имена → новые,
+ * форматирование. Заполненное не трогает.
  *
- * Нужно, чтобы при ручной правке было видно, куда можно что-то вписать (например, цену ремейка).
+ * Все возможные поля с пустыми значениями вписываются только в НОВЫЙ файл — тот, что ещё не проходил
+ * через fill-data (нет "$schema"; можно и пустой файл): при первом заполнении видно, куда что вписать.
+ * Дальше владелец сам решает, какие пустые поля оставить: удалённое пустое поле обратно не вписывается.
  * Пустые значения ("", [], { en: "", ru: "", vi: "" }, массив из пустых строк) экспорт считает
  * отсутствующими, так что на обязательность полей это не влияет.
  *
@@ -151,6 +153,33 @@ function fill(template, data) {
 const isBlank = (v) =>
   v === '' || (Array.isArray(v) && v.every(isBlank)) || (isPlainObject(v) && Object.values(v).every(isBlank));
 
+/**
+ * Файл уже был заполнен раньше: из дописанного шаблоном убираем пустые поля, которых в файле не было —
+ * владелец их удалил сам. Поля со значением по умолчанию (site: false, crafter…) остаются
+ */
+function dropAddedBlanks(result, source) {
+  if (Array.isArray(result) && Array.isArray(source)) {
+    result.forEach((value, i) => {
+      if (i in source) dropAddedBlanks(value, source[i]);
+    });
+    return;
+  }
+  if (!isPlainObject(result) || !isPlainObject(source)) return;
+  for (const key of Object.keys(result)) {
+    if (!(key in source)) {
+      if (key !== '$schema' && isBlank(result[key])) delete result[key];
+    } else {
+      dropAddedBlanks(result[key], source[key]);
+    }
+  }
+}
+
+/** JSON из файла; пустой файл — новое изделие или семейство: {} */
+function read(file) {
+  const raw = fs.readFileSync(file, 'utf8');
+  return raw.trim() ? JSON.parse(raw) : {};
+}
+
 /** Поля с фото: массив из одних пустых строк → [] */
 function compactImages(value) {
   if (Array.isArray(value)) return value.map(compactImages);
@@ -213,7 +242,7 @@ function write(file, data) {
   return true;
 }
 
-/** Поля изделия, которые нужны редко: пустыми не вписываются (locationNotes — тоже, см. fillLocationNotes). privateNote — всегда, чтобы не забыть заполнить */
+/** Поля изделия, которые нужны редко: пустыми не вписываются даже в новое изделие (locationNotes — тоже, см. fillLocationNotes) */
 const SKIP_IF_BLANK = ['locationNotes', 'remakeNote'];
 
 let changed = 0;
@@ -223,7 +252,9 @@ function fillBase(dataDir) {
   for (const folder of fs.readdirSync(dataDir).sort()) {
     const file = path.join(dataDir, folder, `${folder}.json`);
     if (folder.startsWith('_') || folder.startsWith('.') || !fs.existsSync(file)) continue;
-    let data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    let data = read(file);
+    // Нет $schema — файл ещё не проходил через fill-data: новое изделие, вписываем все поля
+    const isNew = !('$schema' in data);
     // credits: craft и maker → crafter, design → designer, photo → photographer (порядок ролей сохраняется)
     if (isPlainObject(data.credits)) {
       const RENAMED = { craft: 'crafter', maker: 'crafter', design: 'designer', photo: 'photographer' };
@@ -249,7 +280,7 @@ function fillBase(dataDir) {
     // Размер был у изделия — теперь у штук: копируем в штуки, где его ещё нет
     const productSize = data.size;
     delete result.size;
-    // Редкие поля — только заполненные, пустые шаблоны не вписываем (остальные поля шаблона — всегда, чтобы не забыть про них)
+    // Редкие поля — только заполненные, пустые шаблоны не вписываем
     result.locationNotes = fillLocationNotes(data.locationNotes);
     for (const key of SKIP_IF_BLANK) if (isBlank(result[key])) delete result[key];
     if (result.category !== 'charm') delete result.layers;
@@ -263,6 +294,11 @@ function fillBase(dataDir) {
       filled.materials = fillFindings(filled.materials, result.category);
       return filled;
     });
+    if (isNew) {
+      if (result.title === '') result.title = folder;
+    } else {
+      dropAddedBlanks(result, data);
+    }
     if (write(file, result)) changed += 1;
   }
 
@@ -270,10 +306,11 @@ function fillBase(dataDir) {
   if (fs.existsSync(familiesDir)) {
     for (const name of fs.readdirSync(familiesDir).filter((f) => f.endsWith('.json')).sort()) {
       const file = path.join(familiesDir, name);
-      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const data = read(file);
       const result = fill(FAMILY(), data);
       result.$schema = FAMILY_SCHEMA_REF;
       result.members = (data.members ?? []).map((member) => fill(MEMBER(), member));
+      if ('$schema' in data) dropAddedBlanks(result, data);
       if (write(file, result)) changed += 1;
     }
   }

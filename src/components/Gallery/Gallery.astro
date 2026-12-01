@@ -4,7 +4,7 @@ import './GalleryArrows.css';
 import 'photoswipe/style.css';
 import Icon from '../Icon/Icon.astro';
 import Photo from '../Photo/Photo.astro';
-import { photoLarge } from '../../utils/photos';
+import { photoLarge, videoPoster } from '../../utils/photos';
 import type { ProductData } from '../../utils/products';
 import { type SupportedLanguage } from '../../i18n/ui';
 import { getLangFromUrl, useTranslations } from '../../i18n/utils';
@@ -18,10 +18,6 @@ interface Props {
 const { images = [], alt, lang } = Astro.props;
 const currentLang = lang || getLangFromUrl(Astro.url);
 const t = useTranslations(currentLang);
-
-// Постер видео без своего — кадр из видео рядом (.jpg), его делает scripts/generate-posters.mjs при экспорте
-const posterOf = (video: Extract<ProductData['gallery'][number], { type: 'video' }>) =>
-  video.poster ?? video.src.replace(/\.[^.]+$/, '.jpg');
 ---
 
 <div class="gallery" data-gallery>
@@ -57,7 +53,7 @@ const posterOf = (video: Extract<ProductData['gallery'][number], { type: 'video'
               {item.type === 'video' ? (
                 <img
                   class="gallery__thumb-image"
-                  src={posterOf(item)}
+                  src={videoPoster(item)}
                   alt={`${alt} — ${t('gallery.preview')} ${index + 1}`}
                   loading={index >= 5 ? 'lazy' : undefined}
                 />
@@ -113,7 +109,7 @@ const posterOf = (video: Extract<ProductData['gallery'][number], { type: 'video'
                 <video
                   class="gallery__image gallery__image--video"
                   src={item.src}
-                  poster={posterOf(item)}
+                  poster={videoPoster(item)}
                   autoplay
                   loop
                   muted

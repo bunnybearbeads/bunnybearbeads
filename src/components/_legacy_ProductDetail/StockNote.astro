@@ -2,16 +2,18 @@
 /**
  * Комментарий к штукам в точке («Наличие»): текст и превью фото.
  * Текст — один абзац без Wysiwyg (он для больших текстов в несколько абзацев).
- * Фото комментария — отдельная галерея в PhotoSwipe (листается только внутри неё).
+ * Фото и видео комментария — отдельная галерея в PhotoSwipe (листается только внутри неё).
+ * Видео на странице — постер со значком ▶, играет только во всплывающей галерее (openSimpleLightbox).
  */
 import { type SupportedLanguage } from '../../i18n/ui';
 import { useTranslations } from '../../i18n/utils';
 import Photo from '../Photo/Photo.astro';
-import { photoLarge, type Photo as PhotoData } from '../../utils/photos';
+import Icon from '../Icon/Icon.astro';
+import { photoLarge, videoPoster, type Media } from '../../utils/photos';
 
 interface Props {
   html?: string;
-  images: { photo: PhotoData; alt: string }[];
+  images: { media: Media; alt: string }[];
   currentLang: SupportedLanguage;
 }
 
@@ -22,20 +24,38 @@ const t = useTranslations(currentLang);
 {html && <p class="option__description" set:html={html} />}
 {images.length > 0 && (
   <div class="option__gallery" data-option-photos>
-    {images.map((img) => (
-      <a
-        href={photoLarge(img.photo).src}
-        data-pswp-src={photoLarge(img.photo).src}
-        data-pswp-width={photoLarge(img.photo).width}
-        data-pswp-height={photoLarge(img.photo).height}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="option__photo"
-        data-option-photo
-        title={t('catalog.modal.photo_zoom_hint')}
-      >
-        <Photo photo={img.photo} size="small" alt={img.alt} class="option__image" loading="lazy" />
-      </a>
+    {images.map(({ media, alt }) => (
+      media.type === 'video' ? (
+        <a
+          href={media.src}
+          data-pswp-video={media.src}
+          data-pswp-poster={videoPoster(media)}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="option__photo"
+          data-option-photo
+          title={t('gallery.play')}
+        >
+          <img src={videoPoster(media)} alt={alt} class="option__image" loading="lazy" />
+          <span class="option__play" aria-hidden="true">
+            <Icon name="play_arrow" />
+          </span>
+        </a>
+      ) : (
+        <a
+          href={photoLarge(media).src}
+          data-pswp-src={photoLarge(media).src}
+          data-pswp-width={photoLarge(media).width}
+          data-pswp-height={photoLarge(media).height}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="option__photo"
+          data-option-photo
+          title={t('catalog.modal.photo_zoom_hint')}
+        >
+          <Photo photo={media} size="small" alt={alt} class="option__image" loading="lazy" />
+        </a>
+      )
     ))}
   </div>
 )}

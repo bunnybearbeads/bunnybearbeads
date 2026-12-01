@@ -21,6 +21,14 @@ const photoSchema = z.object({
   alt: z.union([z.string(), localizedString]).optional(),
 });
 
+/** Видео копируется как есть; постер без своего — кадр из видео рядом (.jpg, scripts/generate-posters.mjs) */
+const videoSchema = z.object({
+  type: z.literal('video'),
+  src: z.string(),
+  poster: z.string().optional(),
+});
+const mediaItemSchema = z.discriminatedUnion('type', [photoSchema, videoSchema]);
+
 /**
  * Сколько штук лежит в точке. Генерируется из базы изделий (data/ → Dropbox)
  * скриптом scripts/export-data.mjs: каждая штука в наличии там — отдельная запись со своей ценой.
@@ -31,16 +39,10 @@ const stockSchema = z.object({
   quantity: z.number().int().nonnegative(),
   /** Комментарий к штукам в этой точке: чем они немного отличаются от фото */
   note: localizedString.optional(),
-  noteImages: z.array(photoSchema).default([]),
+  /** Фото и видео к комментарию — превью, открываются во всплывающей галерее */
+  noteImages: z.array(mediaItemSchema).default([]),
 });
 
-/** Видео копируется как есть; постер без своего — кадр из видео рядом (.jpg, scripts/generate-posters.mjs) */
-const videoSchema = z.object({
-  type: z.literal('video'),
-  src: z.string(),
-  poster: z.string().optional(),
-});
-const mediaItemSchema = z.discriminatedUnion('type', [photoSchema, videoSchema]);
 
 
 /** Товар. Имя файла — slug, он же адрес страницы: /catalog/<slug> */
@@ -60,7 +62,7 @@ const products = defineCollection({
       price: z.number(),
       /** Комментарий к ремейку — выводится в карточке мастерской, как комментарий к точке */
       note: localizedString.optional(),
-      noteImages: z.array(photoSchema).default([]),
+      noteImages: z.array(mediaItemSchema).default([]),
     }).optional(),
     category: z.enum(CATEGORIES),
     /** Фото и видео изделия — галерея на странице, первое — обложка в каталоге */

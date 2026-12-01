@@ -1,6 +1,7 @@
 import PhotoSwipe, { type PhotoSwipeOptions } from 'photoswipe';
 import 'photoswipe/style.css';
 import { getModalBgOpacity } from './dom';
+import { isMobile } from './breakpoints';
 
 export interface CreatePhotoSwipeOptions extends PhotoSwipeOptions {
   /**
@@ -111,8 +112,111 @@ export interface OpenSimpleLightboxOptions {
   trapModalKeys?: boolean;
 }
 
+/** Полоса нативных контролов внизу видео: клики по ней — браузеру, не PhotoSwipe */
+const VIDEO_CONTROLS_HEIGHT = 56;
+
 /**
- * Opens a simple image-only PhotoSwipe lightbox from an array of anchor elements.
+ * Видео в простой галерее (фото к комментариям: ссылка с data-pswp-video и data-pswp-poster).
+ * Ведёт себя как видео в лайтбоксе галереи изделия (Gallery/galleryLightbox.ts), но без синхронизации
+ * со страницей — на странице у комментариев только постер:
+ * - активный слайд играет сам (без звука, по кругу), соседние — на паузе;
+ * - на десктопе контролы сразу, клик по кадру — пауза/play;
+ * - на смартфоне первый тап показывает контролы и ставит на паузу (Safari иначе закрывает кадр своими кнопками);
+ * - пауза и позиция помнятся, пока галерея открыта: PhotoSwipe пересоздаёт дальние слайды при листании.
+ */
+function setupVideoSlides(pswp: PhotoSwipe): void {
+  const states = new Map<number, { userPaused: boolean; hasControls: boolean; currentTime: number }>();
+  const stateOf = (index: number) => {
+    let state = states.get(index);
+    if (!state) {
+      state = { userPaused: false, hasControls: !isMobile(), currentTime: 0 };
+      states.set(index, state);
+    }
+    return state;
+  };
+
+  pswp.addFilter('preventPointerEvent', (prevent, e) => ((e.target as HTMLElement | null)?.closest('video') ? false : prevent));
+  pswp.on('pointerDown', (e) => {
+    const video = (e.originalEvent?.target as HTMLElement | null)?.closest('video');
+    if (video && e.originalEvent.clientY >= video.getBoundingClientRect().bottom - VIDEO_CONTROLS_HEIGHT) e.preventDefault();
+  });
+  pswp.on('doubleTapAction', (e) => {
+    if ((e.originalEvent?.target as HTMLElement | null)?.closest('video')) e.preventDefault();
+  });
+
+  const sync = () => {
+    pswp.element?.querySelectorAll<HTMLVideoElement>('video[data-slide-index]').forEach((video) => {
+      const index = Number(video.dataset.slideIndex);
+      if (index === pswp.currIndex && !stateOf(index).userPaused) video.play().catch(() => {});
+      else video.pause();
+    });
+  };
+
+  pswp.on('contentAppend', ({ content }) => {
+    const video = content.element?.querySelector<HTMLVideoElement>('video');
+    if (!video) return;
+    const index = content.index;
+    const state = stateOf(index);
+    video.dataset.slideIndex = String(index);
+    video.controls = state.hasControls;
+    // Во весь экран — не нужно: галерея и так на весь экран
+    video.setAttribute('controlslist', 'nofullscreen');
+
+    if (state.currentTime > 0) {
+      const restore = () => {
+        video.currentTime = state.currentTime;
+      };
+      if (video.readyState >= 1) restore();
+      else video.addEventListener('loadedmetadata', restore, { once: true });
+    }
+    video.addEventListener('timeupdate', () => {
+      state.currentTime = video.currentTime;
+    });
+
+    let wasPaused = false;
+    let downAt = { x: 0, y: 0 };
+    video.addEventListener('pointerdown', (event) => {
+      downAt = { x: event.clientX, y: event.clientY };
+      wasPaused = video.paused;
+    });
+    video.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (isMobile()) {
+        if (!state.hasControls) {
+          state.hasControls = true;
+          state.userPaused = true;
+          video.controls = true;
+          video.pause();
+        }
+        return;
+      }
+      // Листали свайпом по видео — это не клик
+      if (Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > 6) return;
+      if (event.clientY >= video.getBoundingClientRect().bottom - VIDEO_CONTROLS_HEIGHT) return;
+      if (wasPaused) video.play().catch(() => {});
+      else video.pause();
+    });
+    // Паузой пользователя считаем только паузу на текущем слайде, не при листании и закрытии
+    video.addEventListener('pause', () => {
+      if (pswp.currIndex === index && !pswp.isDestroying) state.userPaused = true;
+    });
+    video.addEventListener('play', () => {
+      if (pswp.currIndex === index) state.userPaused = false;
+    });
+
+    if (index === pswp.currIndex && !state.userPaused) video.play().catch(() => {});
+  });
+
+  pswp.on('change', sync);
+  pswp.on('contentActivate', sync);
+  pswp.on('afterInit', sync);
+  pswp.on('openingAnimationEnd', sync);
+  pswp.on('contentDeactivate', ({ content }) => content.element?.querySelector('video')?.pause());
+  pswp.on('close', () => pswp.element?.querySelectorAll('video').forEach((video) => video.pause()));
+}
+
+/**
+ * Opens a simple PhotoSwipe lightbox from an array of anchor elements: photos and videos (data-pswp-video).
  */
 export function openSimpleLightbox({
   items,
@@ -121,6 +225,13 @@ export function openSimpleLightbox({
   trapModalKeys = true,
 }: OpenSimpleLightboxOptions): PhotoSwipe {
   const dataSource = items.map((item) => {
+    const { pswpVideo, pswpPoster } = item.dataset;
+    if (pswpVideo) {
+      return {
+        html: `<div class="pswp-video-container"><video src="${escapeHtml(pswpVideo)}"${pswpPoster ? ` poster="${escapeHtml(pswpPoster)}"` : ''} loop muted playsinline preload="auto"></video></div>`,
+        element: item,
+      };
+    }
     const img = item.querySelector<HTMLImageElement>('img');
     const naturalW = img?.naturalWidth || 0;
     const naturalH = img?.naturalHeight || 0;
@@ -149,19 +260,20 @@ export function openSimpleLightbox({
     index: initialIndex >= 0 ? initialIndex : 0,
     trapModalKeys,
   });
-  if (dataSource.some((item) => item.caption || item.captionTitle)) addCaption(pswp);
+  if (dataSource.some((item) => 'caption' in item && (item.caption || item.captionTitle))) addCaption(pswp);
+  if (dataSource.some((item) => 'html' in item)) setupVideoSlides(pswp);
 
   // Resolve real dimensions asynchronously for any image that wasn't decoded yet
   items.forEach((item, idx) => {
     const img = item.querySelector<HTMLImageElement>('img');
     if (item.dataset.pswpWidth || (img && img.naturalWidth > 0)) return;
-    const src = dataSource[idx]?.src;
+    const slide = dataSource[idx];
+    const src = slide && 'src' in slide ? slide.src : '';
     if (!src) return;
     const probe = new Image();
     probe.onload = () => {
       if (probe.naturalWidth > 0 && probe.naturalHeight > 0) {
-        dataSource[idx].width = probe.naturalWidth;
-        dataSource[idx].height = probe.naturalHeight;
+        Object.assign(slide, { width: probe.naturalWidth, height: probe.naturalHeight });
         pswp.refreshSlideContent(idx);
       }
     };

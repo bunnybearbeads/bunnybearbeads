@@ -163,7 +163,7 @@
                         .gallery__full-screen-handler::before {
                             content: '';
                             position: absolute;
-                            inset: -6px;
+                            inset: -20px;
                             border-radius: 50%;
                         }
 
@@ -239,6 +239,11 @@
                             line-height: 20px;
                             top: 26px;
                             right: 26px;
+                        }
+
+                        /* expand clickable area */
+                        .gallery__full-screen-handler::before {
+                            inset: -24px;
                         }
 }
 
