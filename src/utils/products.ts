@@ -51,7 +51,7 @@ export async function getProducts(): Promise<ProductEntry[]> {
   const products = await getCollection('products');
   return [...products].sort(
     (a, b) =>
-      (a.data.order ?? 99) - (b.data.order ?? 99) ||
+      (a.data.sort ?? 99) - (b.data.sort ?? 99) ||
       a.data.title.localeCompare(b.data.title, 'en', { sensitivity: 'base' }),
   );
 }

@@ -30,11 +30,13 @@ const PRODUCT = () => ({
   /** Подсказки в редакторе (Ctrl+Пробел) — scripts/data-rules.mjs */
   $schema: PRODUCT_SCHEMA_REF,
   site: false,
-  order: '',
+  sort: '',
   title: '',
   slug: '',
   /** charm, bracelet, ring, earrings, pen-wrap */
   category: '',
+  /** Только у брелков: слоёв плетения — 2 (два слоя кирпичиком) или 1 */
+  layers: '',
   /** По-английски, как title: переводов пока нет */
   description: '',
   gallery: images(),
@@ -187,7 +189,7 @@ function inlineColors(data) {
     }
     return { ...item, materials };
   });
-  // Метки — тоже одной строкой: "animals": ["cats", "birds"]
+  // Метки — тоже одной строкой: "creatures": ["cats", "birds"]
   let { tags } = data;
   if (isPlainObject(tags)) {
     tags = Object.fromEntries(Object.entries(tags).map(([group, list]) => {
@@ -221,11 +223,19 @@ function fillBase(dataDir) {
   for (const folder of fs.readdirSync(dataDir).sort()) {
     const file = path.join(dataDir, folder, `${folder}.json`);
     if (folder.startsWith('_') || folder.startsWith('.') || !fs.existsSync(file)) continue;
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    let data = JSON.parse(fs.readFileSync(file, 'utf8'));
     // credits: craft и maker → crafter, design → designer, photo → photographer (порядок ролей сохраняется)
     if (isPlainObject(data.credits)) {
       const RENAMED = { craft: 'crafter', maker: 'crafter', design: 'designer', photo: 'photographer' };
       data.credits = Object.fromEntries(Object.entries(data.credits).map(([role, name]) => [RENAMED[role] ?? role, name]));
+    }
+    // tags.animals → tags.creatures (там теперь и призраки)
+    if (isPlainObject(data.tags) && 'animals' in data.tags && !('creatures' in data.tags)) {
+      data.tags = Object.fromEntries(Object.entries(data.tags).map(([group, list]) => [group === 'animals' ? 'creatures' : group, list]));
+    }
+    // order → sort (место в каталоге)
+    if ('order' in data && !('sort' in data)) {
+      data = Object.fromEntries(Object.entries(data).map(([key, value]) => [key === 'order' ? 'sort' : key, value]));
     }
     // remake → remakeNote
     if ('remake' in data && !('remakeNote' in data)) {
@@ -242,6 +252,7 @@ function fillBase(dataDir) {
     // Редкие поля — только заполненные, пустые шаблоны не вписываем (остальные поля шаблона — всегда, чтобы не забыть про них)
     result.locationNotes = fillLocationNotes(data.locationNotes);
     for (const key of SKIP_IF_BLANK) if (isBlank(result[key])) delete result[key];
+    if (result.category !== 'charm') delete result.layers;
     result.items = (data.items ?? []).map((item) => {
       const filled = fill(ITEM(), isPlainObject(productSize) && !isPlainObject(item.size) ? { ...item, size: productSize } : item);
       filled.size = fillSize(filled.size, result.category);

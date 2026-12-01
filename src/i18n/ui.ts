@@ -1047,6 +1047,12 @@ export const translations = {
     ru: 'Дизайн',
     vi: 'Thiết kế',
   },
+  // credits.designer: "unknown" — вместо «Дизайн: …» целой фразой: схема не моя, но автор неизвестен
+  'catalog.designer_unknown': {
+    en: 'Pattern is widely spread and original author is unknown',
+    ru: 'Схема широко распространена, и её оригинальный автор неизвестен',
+    vi: 'Mẫu này được lan truyền rộng rãi và không rõ tác giả gốc',
+  },
   'catalog.photo_by': {
     en: 'Photo by',
     ru: 'Фото',

@@ -47,9 +47,12 @@ const CREDIT_LABELS: Record<string, Parameters<typeof t>[0]> = {
 };
 // Сначала кто сплёл, потом автор схемы, остальные роли — как в базе
 const { crafter, designer, ...otherCredits } = raw.credits;
+// designer "unknown" — схема не моя, автор неизвестен: строка целой фразой, без подписи и имени
+const UNKNOWN_DESIGNER = 'unknown';
 const creditRows = Object.entries({ crafter, designer, ...otherCredits }).map(([role, name]) => ({
   label: CREDIT_LABELS[role] ? t(CREDIT_LABELS[role]) : role.charAt(0).toUpperCase() + role.slice(1),
   name,
+  phrase: role === 'designer' && name === UNKNOWN_DESIGNER ? t('catalog.designer_unknown') : '',
 }));
 const showCredits = creditRows.some(({ name }) => name !== BRAND);
 ---
@@ -127,8 +130,8 @@ const showCredits = creditRows.some(({ name }) => name !== BRAND);
                 </summary>
                 <div class="credits-box wysiwyg wysiwyg--smaller wysiwyg--smaller-list-items-margin">
                   <ul>
-                    {creditRows.map(({ label, name }) => (
-                      <li>{label}: <strong>{name}</strong></li>
+                    {creditRows.map(({ label, name, phrase }) => (
+                      phrase ? <li>{phrase}</li> : <li>{label}: <strong>{name}</strong></li>
                     ))}
                   </ul>
                 </div>

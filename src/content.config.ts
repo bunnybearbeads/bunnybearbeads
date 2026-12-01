@@ -47,7 +47,8 @@ const mediaItemSchema = z.discriminatedUnion('type', [photoSchema, videoSchema])
 const products = defineCollection({
   loader: glob({ pattern: '**/*.json', base: './src/content/products' }),
   schema: z.object({
-    order: z.number().default(99),
+    /** Место в каталоге (sort в базе): меньше — выше */
+    sort: z.number().default(99),
     /** Название — всегда по-английски, не переводится */
     title: z.string(),
     /** Описание — по-английски, как и title: переводов пока нет */

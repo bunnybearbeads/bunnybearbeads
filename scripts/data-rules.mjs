@@ -48,7 +48,7 @@ export const TAGS = {
   theme: {
     graceful: 'изящное, элегантное, по-взрослому красивое, не милое',
     cute: 'милое',
-    gothic: 'готика, мрачное',
+    dark: 'мрачное, готика',
     classic: 'сдержанное, для солидных женщин',
     minimal: 'минимализм',
     boho: 'бохо',
@@ -59,13 +59,17 @@ export const TAGS = {
     lgbt: 'ЛГБТ, прайд, радужное',
     metallic: 'под металл: просто золотое или серебряное',
   },
+  // any — первым, если вещь на любой сезон, а дальше сезон, когда особенно к месту: ["any", "winter"]
   season: {
+    any: 'круглый год; дальше — когда особенно к месту',
     winter: 'зима',
     spring: 'весна',
     summer: 'лето',
     autumn: 'осень',
   },
+  // any — первым, если вещь не только на праздник: ["any", "halloween"] — носить можно всегда, но к Хэллоуину особенно
   occasion: {
+    any: 'на каждый день; дальше — к какому празднику особенно к месту',
     christmas: 'Рождество',
     'new-year': 'Новый год',
     halloween: 'Хэллоуин',
@@ -82,13 +86,15 @@ export const TAGS = {
   region: {
     asia: 'Азия: лотос…',
   },
-  animals: {
+  // Животные и прочие существа: призраки, монстры…
+  creatures: {
     cats: 'кошки',
     dogs: 'собаки',
     birds: 'птицы',
     butterflies: 'бабочки',
     penguins: 'пингвины',
     seals: 'тюлени',
+    ghosts: 'призраки',
   },
   nature: {
     flowers: 'цветы',
@@ -102,7 +108,7 @@ export const TAGS = {
 };
 /** Группа меток → подпись в подсказке редактора */
 export const TAG_GROUP_NAMES = {
-  theme: 'Основные', season: 'Сезон', occasion: 'Праздник', audience: 'Для кого', region: 'Регион, страна', animals: 'Животные', nature: 'Природа', food: 'Еда',
+  theme: 'Основные', season: 'Сезон', occasion: 'Праздник', audience: 'Для кого', region: 'Регион, страна', creatures: 'Существа', nature: 'Природа', food: 'Еда',
 };
 /** Исход штуки (`out.type`): продана, подарена, брак или потеря, оставили себе */
 export const OUT_TYPES = ['sold', 'gift', 'lost', 'kept'];
@@ -494,10 +500,15 @@ function baseProductSchema() {
     properties: {
       $schema: { type: 'string' },
       site: { type: 'boolean', description: 'Показывать на сайте. С true нужно хотя бы одно фото в gallery' },
-      order: { description: 'Место в каталоге: число без кавычек, меньше — выше. Без него — в конец, по алфавиту', anyOf: [{ type: 'number' }, empty] },
+      sort: { description: 'Место в каталоге: число без кавычек, меньше — выше. Без него — в конец, по алфавиту', anyOf: [{ type: 'number' }, empty] },
       title: { type: 'string', description: 'Название по-английски, не переводится. Уникально' },
       slug: { description: 'Адрес /catalog/<slug>: латиница строчными, цифры, дефисы. Уникален', ...pattern(SLUG_RE) },
       category: choice(CATEGORIES, 'Категория, в единственном числе (earrings — пара)'),
+      layers: {
+        enum: [1, 2],
+        description: 'Только у брелков: слоёв плетения. 2 — два слоя кирпичиком: плотнее, объёмнее; 1 — один слой',
+        'x-intellij-enum-metadata': { 1: { description: 'один слой' }, 2: { description: 'два слоя кирпичиком' } },
+      },
       description: { type: 'string', description: 'Описание по-английски, один абзац без <p> и <div>' },
       gallery: media('Фото и видео изделия, первое — обложка в каталоге. Фото строго 3:4, вертикальные'),
       tags: {
@@ -520,7 +531,11 @@ function baseProductSchema() {
         description: 'Кто сделал — просто имена, без HTML. crafter и designer обязательны, остальное — любые пары, на сайте выводятся все по порядку. Если все — bunnybearbeads, секции нет',
         properties: {
           crafter: choice(CREDIT_CRAFTERS, 'Кто сплёл — имя на сайте, обязательно (не путать с maker у штуки). Новое — в CREDIT_CRAFTERS (scripts/data-rules.mjs)'),
-          designer: { type: 'string', description: 'Автор схемы, обязательно' },
+          designer: {
+            type: 'string',
+            description: 'Автор схемы, обязательно. Автор неизвестен — "unknown": на сайте вместо имени честная фраза «схема широко разошлась, автор неизвестен»',
+            examples: ['unknown'],
+          },
           photographer: choice(PHOTOGRAPHERS, 'Автор фото, по желанию. Новый — в PHOTOGRAPHERS (scripts/data-rules.mjs)'),
         },
         additionalProperties: { type: 'string', description: 'Ещё кто-то: ключ — роль (выводится подписью), значение — имя' },

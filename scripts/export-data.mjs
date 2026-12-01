@@ -70,7 +70,8 @@ const isRatio = (width, height, ratio) => width * ratio.height === height * rati
 const CONFLICT_RE = /conflicted copy|конфликтующая копия/i;
 /** Служебные поля, которые на сайт не попадают никогда */
 // tags — пока не на сайт: выводить начнём вместе с каталогом (тогда — в content.config.ts и переводы)
-const PRIVATE_FIELDS = ['$schema', 'slug', 'site', 'items', 'locationNotes', 'remakeNote', 'privateNote', 'tags'];
+// layers — тоже пока не на сайт: где показывать, ещё решаем
+const PRIVATE_FIELDS = ['$schema', 'slug', 'site', 'items', 'locationNotes', 'remakeNote', 'privateNote', 'tags', 'layers'];
 const OUT_FIELDS = ['type', 'date', 'paid', 'privateNote'];
 /** Обязательно у изделий с "site": true (credits — отдельно, в checkCredits) */
 const SITE_REQUIRED = [
@@ -234,6 +235,11 @@ async function collect(dataDir, errors, logger) {
     if (!CATEGORIES.includes(data.category)) {
       errors.push(`${where}: "category" — одно из ${CATEGORIES.join(', ')}, а сейчас ${JSON.stringify(data.category)}`);
     }
+    // Слои плетения — только у брелков: 2 — два слоя кирпичиком (плотнее, объёмнее), 1 — один. У брелка на сайте обязательно
+    if (data.category === 'charm') {
+      if (data.layers !== undefined && data.layers !== '' && ![1, 2].includes(data.layers)) errors.push(`${where}: "layers" — 1 или 2 (число), а сейчас ${JSON.stringify(data.layers)}`);
+      else if (data.site === true && (data.layers === undefined || data.layers === '')) errors.push(`${where}: "layers" — сколько слоёв плетения: 2 или 1`);
+    } else if (data.layers !== undefined && data.layers !== '') errors.push(`${where}: "layers" — только у брелков (charm), а это «${data.category}»`);
 
     const { stock, price, remake, materials, size } = toSales(data, where, itemOwners, slug, errors, logger);
     if (data.site !== true) {
@@ -258,10 +264,10 @@ async function collect(dataDir, errors, logger) {
       const source = path.join(folderPath, rel);
       const stat = fs.statSync(source, { throwIfNoEntry: false });
       if (!stat?.isFile()) {
-        errors.push(`${where}, ${field}: файл не найден: ${rel}`);
+        errors.push(`${where}: ${mediaLabel(rel)} не найдено`);
       } else if (stat.size > 0 && stat.blocks === 0) {
         // Файл-заглушка Dropbox: место на диске не занято, содержимое только в облаке
-        errors.push(`${where}, ${field}: файл в Dropbox «только онлайн» — сделайте папку доступной офлайн: ${rel}`);
+        errors.push(`${where}: ${mediaLabel(rel)} только онлайн в Dropbox — сделайте папку доступной офлайн`);
       }
       return { source, target: `${slug}/${rel.split(path.sep).join('/')}` };
     };
@@ -378,7 +384,7 @@ async function readPhoto({ photo, where, field, rel, source, ratio }) {
   try {
     size = await readPhotoSize(source);
   } catch {
-    return `${where}, ${field}: не удалось прочитать картинку (нужен JPEG, PNG или TIFF): ${rel}`;
+    return `${where}: ${mediaLabel(rel, field)} не читается — нужен JPEG, PNG или TIFF`;
   }
   const { width, height } = size;
   photo.width = width;
@@ -388,8 +394,15 @@ async function readPhoto({ photo, where, field, rel, source, ratio }) {
   // Подсказка: самый большой кадр нужной пропорции, который помещается в фото
   const units = Math.min(Math.floor(width / ratio.width), Math.floor(height / ratio.height));
   const crop = `${units * ratio.width}×${units * ratio.height}`;
-  const name = ratio === THUMB_RATIO ? 'thumb должен быть строго 40:22' : 'фото должно быть строго 3:4, вертикальное';
-  return `${where}, ${field}: ${name}, а сейчас ${width}×${height}: ${rel} — например, обрежьте до ${crop}`;
+  const need = ratio === THUMB_RATIO ? '40:22' : '3:4';
+  return `${where}: ${mediaLabel(rel, field)} не ${need}, а ${width}×${height} — обрежьте до ${crop}`;
+}
+
+/** В ошибках файл называем по имени, без пути и расширения: «фото DSC03846», «видео spin», «thumb» */
+function mediaLabel(rel, field) {
+  if (field === 'thumb') return 'thumb';
+  const name = path.basename(rel).replace(/\.[^.]+$/, '');
+  return `${VIDEO_RE.test(rel) ? 'видео' : 'фото'} ${name}`;
 }
 
 /**
@@ -488,6 +501,7 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
   // Поле remakeNote необязательно (своя цена, комментарий), но пока штука в Далате есть, его быть не должно
   const inAtelier = available.has('atelier');
   if ('remake' in data) errors.push(`${where}: "remake" теперь называется "remakeNote"`);
+  if ('order' in data) errors.push(`${where}: "order" теперь называется "sort" (npm run fill-data переименует)`);
   if (inAtelier && 'remakeNote' in data) {
     errors.push(`${where}: "remakeNote" — только когда в мастерской нет штук; пока штука там есть, очистите`);
   }
@@ -599,7 +613,7 @@ function toSize(size, where, errors, category) {
 /** Метки: { группа: [метки из TAGS] } — без чужих групп, неизвестных меток и повторов */
 function checkTags(tags, where, errors) {
   if (typeof tags !== 'object' || tags === null || Array.isArray(tags)) {
-    errors.push(`${where}: "tags" — объект: { "theme": ["cute"], "animals": ["cats"] }`);
+    errors.push(`${where}: "tags" — объект: { "theme": ["cute"], "creatures": ["cats"] }`);
     return;
   }
   for (const [group, list] of Object.entries(tags)) {
@@ -616,6 +630,8 @@ function checkTags(tags, where, errors) {
       if (!(tag in known)) errors.push(`${where}: tags.${group}: ${JSON.stringify(tag)} — одна из: ${Object.keys(known).join(', ')}. Новая — в TAGS (scripts/data-rules.mjs)`);
       else if (list.indexOf(tag) !== i) errors.push(`${where}: tags.${group}: «${tag}» записана дважды`);
     });
+    // any — «на любой случай», а следом — когда особенно к месту; в другом порядке читается наоборот
+    if (list.indexOf('any') > 0) errors.push(`${where}: tags.${group}: «any» — первой: ["any", ${list.filter((tag) => tag !== 'any').map((tag) => JSON.stringify(tag)).join(', ')}]`);
   }
 }
 

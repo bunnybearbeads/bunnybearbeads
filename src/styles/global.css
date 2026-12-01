@@ -291,6 +291,14 @@ main {
   white-space: nowrap;
 }
 
+/* Пометка внутри текста из базы изделий (заметки к точкам, ремейку): <span class="note-hint">(на фото выше)</span>.
+   Глобальный класс — текст заметки выводится в разных компонентах. Отступ — обычный пробел перед span */
+.note-hint {
+  font-size: var(--body-font-size-micro);
+  line-height: var(--body-line-height-micro);
+  color: var(--accent-gold);
+}
+
 .is-dragging,
 .is-dragging * {
   cursor: grabbing !important;
