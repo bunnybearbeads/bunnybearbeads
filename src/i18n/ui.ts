@@ -1372,11 +1372,11 @@ export const translations = {
     vi: 'ở Hồ Chí Minh',
   },
   // Строка наличия на плашке семейства, когда в мастерской нет готового:
-  // «1 шт в Дананге или повтор за 2–4 дня», а если нигде нет — «Повтор за 2–4 дня»
+  // «1 шт в Дананге или повтор за 2–4 дня», а если нигде нет — «Нет готового · Повтор за 2–4 дня»
   'family.stock_remake': {
-    en: 'remake in {days} days',
-    ru: 'повтор за {days} дня',
-    vi: 'nhận làm trong {days} ngày',
+    en: 'remake in {days}\u00A0days',
+    ru: 'повтор за {days}\u00A0дня',
+    vi: 'nhận làm trong {days}\u00A0ngày',
   },
   'family.stock_or': {
     en: 'or',

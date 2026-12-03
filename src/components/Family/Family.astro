@@ -1,7 +1,7 @@
 ---
 /**
  * Семейство товара: плашки-ссылки на все товары семейства, включая текущий.
- * В плашке рядом с ценой — необязательный короткий комментарий «чем отличается» из файла семейства.
+ * В плашке — название с ценой и наличие.
  */
 import './Family.css';
 import DottedTitle from '../DottedTitle/DottedTitle.astro';
@@ -22,10 +22,14 @@ interface Props {
 const { family, currentId, currentLang } = Astro.props;
 const t = useTranslations(currentLang);
 
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /**
  * Наличие одной строкой: «1 шт в Далате · 2 шт в Дананге».
  * Штуки суммируются по городам. Если в мастерской нет готового — в конце «или ремейк за 2–4 дня»,
- * а если готового нет нигде — просто «Ремейк за 2–4 дня».
+ * а если готового нет нигде — «Нет готового · Повтор за 2–4 дня», как в блоке наличия на странице товара.
  */
 function formatStockLine(stock: Stock): string {
   const byCity = new Map<TranslationKey, number>();
@@ -41,13 +45,15 @@ function formatStockLine(stock: Stock): string {
 
   if (getLocationQty(stock, 'atelier') === 0) {
     const remake = t('family.stock_remake').replace('{days}', siteSettings.fulfillment.remakeDays);
-    line = line ? `${line} ${t('family.stock_or')} ${remake}` : remake;
+    // Готового нет нигде — как в блоке наличия на странице товара: «None ready · Remake in 2‑4 days»
+    if (!line) return `${t('catalog.studio_remake_label')} · ${capitalize(remake)}`;
+    line = `${line} ${t('family.stock_or')} ${remake}`;
   }
 
-  return line.charAt(0).toUpperCase() + line.slice(1);
+  return capitalize(line);
 }
 
-const members = family.members.map(({ product, note }) => {
+const members = family.members.map(({ product }) => {
   const data = localize(product.data, currentLang);
   return {
     id: product.id,
@@ -57,7 +63,6 @@ const members = family.members.map(({ product, note }) => {
     price: formatPriceShort(data.price),
     thumb: product.data.thumb,
     stock: formatStockLine(product.data.stock),
-    note: note ? localize(note, currentLang) : undefined,
   };
 });
 ---
@@ -80,10 +85,8 @@ const members = family.members.map(({ product, note }) => {
               <img class="family__thumb" src="/placeholder-thumb.svg" alt="" loading="lazy" />
             )}
             <span class="family__text">
-              <span class="family__title">{member.title}</span>
-              <span class="family__meta">
-                <span class="family__price">{member.price}</span>
-                {member.note && <span class="family__note"> — {member.note}</span>}
+              <span class="family__title">
+                {member.title} <span class="family__price">{member.price}</span>
               </span>
               <span class="family__stock">{member.stock}</span>
             </span>

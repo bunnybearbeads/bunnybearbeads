@@ -1,24 +1,31 @@
 .family {
 
 }
+    /* Плашки встают в ряд сколько влезет и растягиваются, пока не заполнят ряд до края */
     .family__list {
+        --family-gap: 7px;
+
         display: flex;
         flex-wrap: wrap;
-        gap: 7px;
+        gap: var(--family-gap);
         margin: 0;
         padding: 0;
         list-style: none;
     }
+        /* Растёт пропорционально своей ширине; grid — чтобы плашка растягивалась вместе с ним */
         .family__member {
-            display: flex;
+            display: grid;
+            flex: 1 1 auto;
             min-width: 0;
+            /* Не шире половины ряда за вычетом половины отступа */
+            max-width: calc(50% - var(--family-gap) / 2);
         }
             .family__item {
                 display: flex;
                 align-items: center;
-                gap: 9px;
+                gap: 8px;
                 min-width: 0;
-                padding: 4px 14px 4px 4px;
+                padding: 4px 8px;
                 background-color: #FFFFFF;
                 border: 1px solid rgb(44 36 32 / 14%);
                 border-radius: var(--radius-md);
@@ -63,17 +70,9 @@
                         line-height: 16px;
                     }
 
-                    .family__meta {
-                        font-size: 11px;
-                        line-height: 14px;
-                        color: var(--color-text-muted);
-                    }
                         .family__price {
-
-                        }
-
-                        .family__note {
-
+                            font-weight: normal;
+                            color: var(--color-text-muted);
                         }
 
                     .family__stock {
@@ -92,11 +91,6 @@
     .family__title {
         font-size: 14px;
         line-height: 18px;
-    }
-
-    .family__meta {
-        font-size: 12px;
-        line-height: 16px;
     }
 
     .family__stock {

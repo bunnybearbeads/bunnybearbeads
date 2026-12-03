@@ -50,6 +50,7 @@ const groups = [
   const buttons = document.querySelectorAll<HTMLButtonElement>('#catalog-filters [data-filter-group]');
   const cards = Array.from(document.querySelectorAll<HTMLElement>('#products-grid .product-card'));
   const emptyMessage = document.getElementById('catalog-empty');
+  const grid = document.getElementById('products-grid');
 
   function readState(): FilterState {
     const params = new URLSearchParams(window.location.search);
@@ -74,11 +75,18 @@ const groups = [
     });
 
     let visibleCount = 0;
+    const visibleCategories = new Set<string>();
     cards.forEach((card) => {
       const isVisible = matches(card, state);
       card.classList.toggle('hidden', !isVisible);
-      if (isVisible) visibleCount += 1;
+      if (isVisible) {
+        visibleCount += 1;
+        visibleCategories.add(card.dataset.itemCategory || '');
+      }
     });
+
+    // Бейдж категории на фото нужен, только когда в выдаче изделия разных категорий
+    grid?.classList.toggle('products-grid--single-category', visibleCategories.size <= 1);
 
     if (emptyMessage) emptyMessage.hidden = visibleCount > 0;
     // Шапка подсвечивает текущий раздел по адресу

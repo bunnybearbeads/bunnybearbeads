@@ -38,7 +38,8 @@ const categoryIcons: Record<Category, string> = {
 const placeholderIcon = categoryIcons[category];
 ---
 
-<article class="product-card" data-category={CATEGORY_SECTION[category]} data-locations={locations.join(' ')}>
+{/* data-category — раздел каталога (по нему фильтр), data-item-category — категория изделия (по ней решаем, нужен ли бейдж) */}
+<article class="product-card" data-category={CATEGORY_SECTION[category]} data-item-category={category} data-locations={locations.join(' ')}>
   {/* Фото — тоже ссылка на товар. Из обхода с клавиатуры и для скринридера убрана: та же ссылка есть в названии */}
   {image ? (
     <a class="product-image-box" href={detailUrl} tabindex="-1" aria-hidden="true">
@@ -47,15 +48,16 @@ const placeholderIcon = categoryIcons[category];
       ) : (
         <Photo photo={image} size="large" alt={data.title} loading="lazy" />
       )}
+      <span class="product-category">{t(categoryKey(category))}</span>
     </a>
   ) : (
     <a class="product-image-box product-placeholder-box" href={detailUrl} tabindex="-1" aria-hidden="true">
       <span class="placeholder-icon">{placeholderIcon}</span>
+      <span class="product-category">{t(categoryKey(category))}</span>
     </a>
   )}
 
   <div class="product-details">
-    <span class="product-category">{t(categoryKey(category))}</span>
     <h2 class="product-title">
       <a href={detailUrl}>
         {data.title}
