@@ -76,6 +76,7 @@ export const TAGS = {
     valentines: 'День святого Валентина',
     easter: 'Пасха',
     birthday: 'день рождения',
+    vacation: 'летний отдых: море, солнце, песок, пляж',
   },
   audience: {
     kids: 'детям',
