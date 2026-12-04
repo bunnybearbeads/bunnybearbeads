@@ -91,6 +91,7 @@ export const TAGS = {
   creatures: {
     cats: 'кошки',
     dogs: 'собаки',
+    bunnies: 'кролики, зайцы',
     birds: 'птицы',
     butterflies: 'бабочки',
     penguins: 'пингвины',
