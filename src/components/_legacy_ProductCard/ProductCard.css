@@ -5,9 +5,8 @@
   margin-top: 18px;
 }
 
+/* Рамка и фон только у текстовой части: фото без рамки, сразу на фоне сайта */
 .product-card {
-  background: var(--card-bg);
-  border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
   display: flex;
@@ -33,7 +32,6 @@
   justify-content: center;
   min-height: 252px;
   background: linear-gradient(135deg, rgb(158 125 88 / 12%) 0%, rgb(143 81 67 / 10%) 100%);
-  border-bottom: 1px solid rgb(0 0 0 / 4%);
 }
 
 .placeholder-icon {
@@ -55,6 +53,10 @@
 
 .product-details {
   padding: 22px;
+  background: var(--card-bg);
+  border: 1px solid var(--glass-border);
+  border-top: none;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   display: flex;
   flex-direction: column;
   flex: 1;
