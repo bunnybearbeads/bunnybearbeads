@@ -502,6 +502,7 @@ function baseProductSchema() {
     properties: {
       $schema: { type: 'string' },
       site: { type: 'boolean', description: 'Показывать на сайте. С true нужно хотя бы одно фото в gallery' },
+      needsPhoto: { type: 'boolean', description: 'Нужны новые фото изделия. На сайт не попадает, необязательно' },
       sort: { description: 'Место в каталоге: число без кавычек, меньше — выше. Без него — в конец, по алфавиту', anyOf: [{ type: 'number' }, empty] },
       title: { type: 'string', description: 'Название по-английски, не переводится. Уникально' },
       slug: { description: 'Адрес /catalog/<slug>: латиница строчными, цифры, дефисы. Уникален', ...pattern(SLUG_RE) },

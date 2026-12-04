@@ -71,7 +71,7 @@ const CONFLICT_RE = /conflicted copy|конфликтующая копия/i;
 /** Служебные поля, которые на сайт не попадают никогда */
 // tags — пока не на сайт: выводить начнём вместе с каталогом (тогда — в content.config.ts и переводы)
 // layers — тоже пока не на сайт: где показывать, ещё решаем
-const PRIVATE_FIELDS = ['$schema', 'slug', 'site', 'items', 'locationNotes', 'remakeNote', 'privateNote', 'tags', 'layers'];
+const PRIVATE_FIELDS = ['$schema', 'slug', 'site', 'needsPhoto', 'items', 'locationNotes', 'remakeNote', 'privateNote', 'tags', 'layers'];
 const OUT_FIELDS = ['type', 'date', 'paid', 'privateNote'];
 /** Обязательно у изделий с "site": true (credits — отдельно, в checkCredits) */
 const SITE_REQUIRED = [
@@ -210,6 +210,7 @@ async function collect(dataDir, errors, logger) {
       errors.push(`${where}: автор схемы теперь в "credits": { "crafter": "bunnybearbeads", "designer": "…", "photographer": "" }`);
     }
     if (typeof data.site !== 'boolean') errors.push(`${where}: "site" — true или false`);
+    if (data.needsPhoto !== undefined && typeof data.needsPhoto !== 'boolean') errors.push(`${where}: "needsPhoto" — true или false`);
 
     if (data.privateNote !== undefined && typeof data.privateNote !== 'string') errors.push(`${where}: "privateNote" — строка текста`);
     if (data.description !== undefined && typeof data.description !== 'string') {

@@ -32,6 +32,8 @@ const PRODUCT = () => ({
   /** Подсказки в редакторе (Ctrl+Пробел) — scripts/data-rules.mjs */
   $schema: PRODUCT_SCHEMA_REF,
   site: false,
+  /** Нужны новые фото изделия; на сайт не попадает, пустым не вписывается */
+  needsPhoto: '',
   sort: '',
   title: '',
   slug: '',
@@ -243,7 +245,7 @@ function write(file, data) {
 }
 
 /** Поля изделия, которые нужны редко: пустыми не вписываются даже в новое изделие (locationNotes — тоже, см. fillLocationNotes) */
-const SKIP_IF_BLANK = ['locationNotes', 'remakeNote'];
+const SKIP_IF_BLANK = ['needsPhoto', 'locationNotes', 'remakeNote'];
 
 let changed = 0;
 
