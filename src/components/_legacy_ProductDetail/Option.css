@@ -170,7 +170,6 @@
                     width: 72px;
                     aspect-ratio: 3 / 4; /* как фото изделия — кадр не обрезается */
                     border-radius: var(--radius-sm);
-                    border: 1px solid rgb(61 46 36 / 12%);
                     background-color: var(--image-fallback);
                     overflow: hidden;
                     cursor: pointer;
@@ -181,7 +180,6 @@
                 }
 
                 .option__photo:hover {
-                    border-color: var(--color-brand-dark);
                     box-shadow: 0 4px 10px rgb(44 36 32 / 16%);
                 }
 

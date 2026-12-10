@@ -39,8 +39,6 @@ const PRODUCT = () => ({
   slug: '',
   /** charm, bracelet, ring, earrings, pen-wrap */
   category: '',
-  /** Только у брелков: слоёв плетения — 2 (два слоя кирпичиком) или 1 */
-  layers: '',
   /** По-английски, как title: переводов пока нет */
   description: '',
   gallery: images(),
@@ -57,6 +55,8 @@ const PRODUCT = () => ({
 
 const ITEM = () => ({
   id: '',
+  /** Необязательно: своё имя штуки с особенностью, не дотягивающей до вариации (Sunlit Orchard Early Pick); пустым не вписывается */
+  altName: '',
   price: '',
   location: '',
   craftedAt: '',
@@ -67,13 +67,15 @@ const ITEM = () => ({
   attachTo: '',
   maker: '',
   privateNote: '',
+  /** Только у брелков: слоёв плетения у этой штуки — целое число от 1 (2 — два слоя кирпичиком) */
+  layers: '',
   /** Размер и вес штуки — по категории: числа, длины в см, вес в г (поля — SIZE_FIELDS в data-rules.mjs) */
   size: '',
   /**
    * Материалы штуки: бисер, бусины, нитки — тип → цвета. Фурнитура — последним полем, своё у категории (FINDINGS_FIELDS):
    * findings у браслета, fastener у брелка, earWires у серёг (дописывает fillFindings)
    */
-  materials: { colorsPublic: 'yes', beads: {}, additionalBeads: {}, threads: {} },
+  materials: { colorsPublic: '', beads: {}, additionalBeads: {}, threads: {} },
 });
 
 /** Размер и вес по категории: все поля, пустыми (видно, что вписать); заполненное не трогаем */
@@ -285,9 +287,15 @@ function fillBase(dataDir) {
     // Редкие поля — только заполненные, пустые шаблоны не вписываем
     result.locationNotes = fillLocationNotes(data.locationNotes);
     for (const key of SKIP_IF_BLANK) if (isBlank(result[key])) delete result[key];
-    if (result.category !== 'charm') delete result.layers;
-    result.items = (data.items ?? []).map((item) => {
-      const filled = fill(ITEM(), isPlainObject(productSize) && !isPlainObject(item.size) ? { ...item, size: productSize } : item);
+    // Слои были у изделия — теперь у штук: копируем в штуки, где их ещё нет
+    const productLayers = data.layers;
+    delete result.layers;
+    result.items = (data.items ?? []).map((source) => {
+      let item = isPlainObject(productSize) && !isPlainObject(source.size) ? { ...source, size: productSize } : source;
+      if (productLayers !== undefined && !isBlank(productLayers) && (item.layers === undefined || isBlank(item.layers))) item = { ...item, layers: productLayers };
+      const filled = fill(ITEM(), item);
+      if (filled.altName === '') delete filled.altName;
+      if (result.category !== 'charm' && filled.layers === '') delete filled.layers;
       filled.size = fillSize(filled.size, result.category);
       if (filled.location === LOCATIONS[0] && filled.consignedAt === '') delete filled.consignedAt;
       // Нет out — штука в наличии: пустой шаблон не вписываем

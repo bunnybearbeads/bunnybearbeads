@@ -1249,7 +1249,7 @@ export const translations = {
     vi: '2‑4\u00A0ngày',
   },
   'catalog.showcase_title': {
-    en: 'Showcases & Workshop',
+    en: 'Showcases & Atelier',
     ru: 'Витрины и\u00A0мастерская',
     vi: 'Trưng bày & xưởng',
   },
@@ -1289,8 +1289,8 @@ export const translations = {
     vi: 'có sẵn',
   },
   'catalog.craft_remake_dalat': {
-    en: 'Happy to craft a remake in Da Lat studio',
-    ru: 'С удовольствием сплету повтор в студии в Далате',
+    en: 'Happy to craft a remake in my Da Lat atelier',
+    ru: 'С удовольствием сплету повтор в мастерской в Далате',
     vi: 'Sẵn sàng làm lại theo yêu cầu tại studio Đà Lạt',
   },
   'catalog.courier_dalat_today': {
@@ -1399,22 +1399,22 @@ export const translations = {
     vi: 'Bến Thành',
   },
   'geo.workshop_in': {
-    en: 'Studio in',
+    en: 'Atelier in',
     ru: 'Мастерская в',
     vi: 'Xưởng tại',
   },
   'geo.pickup_at_workshop': {
-    en: 'Pickup from studio in',
+    en: 'Pickup from the atelier in',
     ru: 'Самовывоз из\u00A0мастерской в',
     vi: 'Nhận tại studio ở',
   },
   'geo.pickup_at_workshop_suffix': {
-    en: 'pickup from studio',
+    en: 'pickup from the atelier',
     ru: 'самовывоз из\u00A0мастерской',
     vi: 'nhận tại studio',
   },
   'catalog.studio_card_title': {
-    en: 'Studio in\u00A0Da\u00A0Lat',
+    en: 'Atelier in\u00A0Da\u00A0Lat',
     ru: 'Мастерская в\u00A0Далате',
     vi: 'Xưởng tại\u00A0Đà\u00A0Lạt',
   },
@@ -1439,8 +1439,8 @@ export const translations = {
     vi: 'trưng bày tại',
   },
   'geo.workshop.dalat': {
-    en: 'Studio in Da Lat, Lam Vien',
-    ru: 'Мастерская в Далат, Ламвьен',
+    en: 'Atelier in Da Lat, Lam Vien',
+    ru: 'Мастерская в Далате, Ламвьен',
     vi: 'Xưởng tại Đà Lạt, Lâm Viên',
   },
   'catalog.modal.title': {
@@ -1704,7 +1704,7 @@ export const translations = {
 
   // Footer
   'footer.copyright': {
-    en: '© 2026 bunnybearbeads — Artisan Beadwork Studio. Crafted with love 💖',
+    en: '© 2026 bunnybearbeads — Artisan Beadwork Atelier. Crafted with love 💖',
     ru: '© 2026 bunnybearbeads — Мастерская авторского бисероплетения. Сделано с любовью 💖',
     vi: '© 2026 bunnybearbeads — Xưởng thủ công cườm nghệ thuật. Làm bằng cả trái tim 💖',
   },

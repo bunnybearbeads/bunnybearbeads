@@ -33,7 +33,7 @@ channels:
     label: "Email"
     value: "lorem ipsum"
   location:
-    label: "Studio Location"
+    label: "Atelier Location"
     value: "Da Lat, Vietnam • Worldwide Shipping"
 ---
 

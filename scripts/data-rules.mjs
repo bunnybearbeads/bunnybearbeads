@@ -56,6 +56,7 @@ export const TAGS = {
     geometry: 'геометрия, геометрический узор',
     aztec: 'ацтекский орнамент',
     tech: 'техника, технологии',
+    music: 'музыка: ноты, инструменты, музыкальная тематика',
     lgbt: 'ЛГБТ, прайд, радужное',
     metallic: 'под металл: просто золотое или серебряное',
   },
@@ -70,8 +71,7 @@ export const TAGS = {
   // any — первым, если вещь не только на праздник: ["any", "halloween"] — носить можно всегда, но к Хэллоуину особенно
   occasion: {
     any: 'на каждый день; дальше — к какому празднику особенно к месту',
-    christmas: 'Рождество',
-    'new-year': 'Новый год',
+    christmas: 'Рождество и Новый год',
     halloween: 'Хэллоуин',
     valentines: 'День святого Валентина',
     easter: 'Пасха',
@@ -92,19 +92,28 @@ export const TAGS = {
     cats: 'кошки',
     dogs: 'собаки',
     bunnies: 'кролики, зайцы',
+    bears: 'медведи',
     birds: 'птицы',
+    owls: 'совы',
     butterflies: 'бабочки',
     penguins: 'пингвины',
     seals: 'тюлени',
+    fish: 'рыбы',
+    raccoons: 'еноты',
+    sheep: 'овцы',
+    horses: 'лошади',
+    unicorns: 'единороги',
     ghosts: 'призраки',
+    angels: 'ангелы',
   },
   nature: {
     flowers: 'цветы',
     sea: 'море',
     mountains: 'горы',
+    clouds: 'облака, небо',
   },
   food: {
-    fruits: 'фрукты, ягоды',
+    fruits: 'фрукты, ягоды, авокадо — всё, что ботанически плод',
     sweets: 'сладости',
   },
 };
@@ -507,11 +516,6 @@ function baseProductSchema() {
       title: { type: 'string', description: 'Название по-английски, не переводится. Уникально' },
       slug: { description: 'Адрес /catalog/<slug>: латиница строчными, цифры, дефисы. Уникален', ...pattern(SLUG_RE) },
       category: choice(CATEGORIES, 'Категория, в единственном числе (earrings — пара)'),
-      layers: {
-        enum: [1, 2],
-        description: 'Только у брелков: слоёв плетения. 2 — два слоя кирпичиком: плотнее, объёмнее; 1 — один слой',
-        'x-intellij-enum-metadata': { 1: { description: 'один слой' }, 2: { description: 'два слоя кирпичиком' } },
-      },
       description: { type: 'string', description: 'Описание по-английски, один абзац без <p> и <div>' },
       gallery: media('Фото и видео изделия, первое — обложка в каталоге. Фото строго 3:4, вертикальные'),
       tags: {
@@ -569,6 +573,7 @@ function baseProductSchema() {
         type: 'object',
         properties: {
           id: { description: '3–4 заглавные буквы и две цифры: PWST01. Уникален по всей базе', ...pattern(ITEM_ID_RE) },
+          altName: { type: 'string', minLength: 1, description: 'Необязательно: своё имя штуки, когда у неё есть особенность, но на вариацию не тянет: Sunlit Orchard Early Pick, Sir Muffin Lite. Полностью, по-английски' },
           price: price('Цена в донгах, число без кавычек: 320000'),
           location: choice(LOCATION_ORDER, 'Где лежит: atelier — своя мастерская, остальные — партнёры'),
           craftedAt: date('Когда сплетена'),
@@ -587,6 +592,10 @@ function baseProductSchema() {
           attachTo: choice(ATTACH_TO, 'Только у брелков: на что сделана'),
           maker: choice(MAKERS, 'Кто сплёл'),
           privateNote: { type: 'string', description: 'Для себя, на сайт не попадает' },
+          layers: {
+            description: 'Только у брелков: слоёв плетения у этой штуки, целое число от 1 без кавычек. 1 — один слой; 2 — два слоя кирпичиком: плотнее, объёмнее',
+            anyOf: [{ type: 'integer', minimum: 1 }, empty],
+          },
           size: {},
           materials: {
             type: 'object',
@@ -596,7 +605,7 @@ function baseProductSchema() {
                 yes: 'можно публиковать',
                 no: 'нельзя: секрет автора купленной схемы — на сайте пояснение вместо цветов',
                 replaced: 'можно: подбор автора платный, но бисер заменён своим',
-              }, 'Можно ли публиковать цвета бисера'),
+              }, 'Можно ли публиковать цвета бисера. У изделия на сайте обязательно'),
               beads: {
                 type: 'object',
                 description: 'Бисер: тип → коды цветов, тип ключом: "miyuki-delica-11/0": [877, "PF557"]. Цвета неизвестны — []. Новый тип — в BEAD_TYPES (scripts/data-rules.mjs)',

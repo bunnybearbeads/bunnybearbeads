@@ -70,8 +70,8 @@ const isRatio = (width, height, ratio) => width * ratio.height === height * rati
 const CONFLICT_RE = /conflicted copy|конфликтующая копия/i;
 /** Служебные поля, которые на сайт не попадают никогда */
 // tags — пока не на сайт: выводить начнём вместе с каталогом (тогда — в content.config.ts и переводы)
-// layers — тоже пока не на сайт: где показывать, ещё решаем
-const PRIVATE_FIELDS = ['$schema', 'slug', 'site', 'needsPhoto', 'items', 'locationNotes', 'remakeNote', 'privateNote', 'tags', 'layers'];
+// items[].layers — тоже пока не на сайт: где показывать, ещё решаем
+const PRIVATE_FIELDS = ['$schema', 'slug', 'site', 'needsPhoto', 'items', 'locationNotes', 'remakeNote', 'privateNote', 'tags'];
 const OUT_FIELDS = ['type', 'date', 'paid', 'privateNote'];
 /** Обязательно у изделий с "site": true (credits — отдельно, в checkCredits) */
 const SITE_REQUIRED = [
@@ -236,11 +236,7 @@ async function collect(dataDir, errors, logger) {
     if (!CATEGORIES.includes(data.category)) {
       errors.push(`${where}: "category" — одно из ${CATEGORIES.join(', ')}, а сейчас ${JSON.stringify(data.category)}`);
     }
-    // Слои плетения — только у брелков: 2 — два слоя кирпичиком (плотнее, объёмнее), 1 — один. У брелка на сайте обязательно
-    if (data.category === 'charm') {
-      if (data.layers !== undefined && data.layers !== '' && ![1, 2].includes(data.layers)) errors.push(`${where}: "layers" — 1 или 2 (число), а сейчас ${JSON.stringify(data.layers)}`);
-      else if (data.site === true && (data.layers === undefined || data.layers === '')) errors.push(`${where}: "layers" — сколько слоёв плетения: 2 или 1`);
-    } else if (data.layers !== undefined && data.layers !== '') errors.push(`${where}: "layers" — только у брелков (charm), а это «${data.category}»`);
+    if ('layers' in data) errors.push(`${where}: "layers" — поле штуки (items), уберите из изделия (npm run fill-data перенесёт)`);
 
     const { stock, price, remake, materials, size } = toSales(data, where, itemOwners, slug, errors, logger);
     if (data.site !== true) {
@@ -440,11 +436,18 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
     if (itemOwners.has(item.id)) errors.push(`${at}: id «${item.id}» уже есть у штуки в «${itemOwners.get(item.id)}»`);
     itemOwners.set(item.id, slug);
     if (!MAKERS.includes(item.maker)) errors.push(`${at}: "maker" — одно из ${MAKERS.join(', ')}`);
+    // altName — необязательно: своё имя штуки (Sunlit Orchard Early Pick). Пустым не пишется
+    if ('altName' in item && (typeof item.altName !== 'string' || item.altName.trim() === '')) errors.push(`${at}: "altName" — имя строкой, например "${data.title} Lite"; не нужно — уберите поле`);
     if (data.category === 'charm') {
       if (!ATTACH_TO.includes(item.attachTo)) errors.push(`${at}: у брелка нужен "attachTo" — одно из ${ATTACH_TO.join(', ')}`);
     } else if ('attachTo' in item) {
       errors.push(`${at}: "attachTo" — только у брелков (charm), а это «${data.category}»`);
     }
+    // Слои плетения — только у брелков: целое число от 1 (2 — два слоя кирпичиком). У брелка на сайте обязательно
+    if (data.category === 'charm') {
+      if (item.layers !== undefined && item.layers !== '' && !(Number.isInteger(item.layers) && item.layers > 0)) errors.push(`${at}: "layers" — целое число больше нуля, без кавычек, а сейчас ${JSON.stringify(item.layers)}`);
+      else if (data.site === true && (item.layers === undefined || item.layers === '')) errors.push(`${at}: "layers" — сколько слоёв плетения: 1, 2, 3…`);
+    } else if (item.layers !== undefined && item.layers !== '') errors.push(`${at}: "layers" — только у брелков (charm), а это «${data.category}»`);
     if (!isPrice(item.price)) errors.push(`${at}: "price" — цена в донгах числом без кавычек, а сейчас ${JSON.stringify(item.price)}`);
     if ('createdAt' in item) errors.push(`${at}: поле "createdAt" теперь называется "craftedAt"`);
     else if (!isPartialDate(item.craftedAt)) errors.push(`${at}: "craftedAt" — дата в формате ${DATE_FORMATS}, а сейчас ${JSON.stringify(item.craftedAt)}`);
@@ -471,7 +474,7 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
       }
     }
 
-    const materials = 'materials' in item ? toMaterials(item.materials, at, errors, data.category) : undefined;
+    const materials = 'materials' in item ? toMaterials(item.materials, at, errors, data.category, data.site === true) : undefined;
     if (materials) lastMaterials = materials;
     const size = toSize(item.size, at, errors, data.category);
     if (size) lastSize = size;
@@ -709,7 +712,7 @@ function toColorCodes(rawColors, field, errors) {
  *   findings: { charm } | { text } | { bracelet: [{ part, brand, metal }] } }.
  * HTML собирает сайт (src/utils/materials.ts) — с переводом приписок. Пусто — undefined
  */
-function toMaterials(materials, at, errors, category) {
+function toMaterials(materials, at, errors, category, onSite) {
   if (typeof materials !== 'object' || materials === null || Array.isArray(materials)) {
     errors.push(`${at}: "materials" теперь объект: { "beads": { "toho-aiko": ["41", "PF557"] }, "threads": { "fireline": ["smoke"] }, "findings": … }`);
     return undefined;
@@ -791,6 +794,10 @@ function toMaterials(materials, at, errors, category) {
 
   // Цвета бисера — секрет автора купленной схемы: остаются в базе, на сайт не уходят даже в данных
   if ('secretColors' in materials) errors.push(`${at}: "secretColors" теперь "colorsPublic": "yes", "no" или "replaced"`);
+  // У изделия на сайте — обязательно: решить осознанно, можно ли показывать цвета (у скрытых пустое = yes)
+  if (onSite && materials.colorsPublic === undefined) {
+    errors.push(`${at}: нужен "materials.colorsPublic" — можно ли публиковать цвета бисера: ${COLORS_PUBLIC.join(', ')} (или "site": false)`);
+  }
   const colorsPublic = materials.colorsPublic ?? 'yes';
   if (!COLORS_PUBLIC.includes(colorsPublic)) {
     errors.push(`${at}: "materials.colorsPublic" — одно из ${COLORS_PUBLIC.join(', ')}, а сейчас ${JSON.stringify(colorsPublic)}`);
