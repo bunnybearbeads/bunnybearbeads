@@ -450,7 +450,7 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
     } else if (item.layers !== undefined && item.layers !== '') errors.push(`${at}: "layers" — только у брелков (charm), а это «${data.category}»`);
     if (!isPrice(item.price)) errors.push(`${at}: "price" — цена в донгах числом без кавычек, а сейчас ${JSON.stringify(item.price)}`);
     if ('createdAt' in item) errors.push(`${at}: поле "createdAt" теперь называется "craftedAt"`);
-    else if (!isPartialDate(item.craftedAt)) errors.push(`${at}: "craftedAt" — дата в формате ${DATE_FORMATS}, а сейчас ${JSON.stringify(item.craftedAt)}`);
+    else if (!isPartialDate(item.craftedAt)) errors.push(`${at}: "craftedAt" — когда сплетена, в формате ${DATE_FORMATS}, а сейчас ${item.craftedAt === undefined ? 'пусто' : JSON.stringify(item.craftedAt)}`);
 
     // Исход — один объект out: { type, date, paid?, privateNote? }. Нет out — штука в наличии
     const out = item.out;
@@ -474,7 +474,7 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
       }
     }
 
-    const materials = 'materials' in item ? toMaterials(item.materials, at, errors, data.category, data.site === true) : undefined;
+    const materials = 'materials' in item ? toMaterials(item.materials, at, errors, data.category) : undefined;
     if (materials) lastMaterials = materials;
     const size = toSize(item.size, at, errors, data.category);
     if (size) lastSize = size;
@@ -634,8 +634,6 @@ function checkTags(tags, where, errors) {
       if (!(tag in known)) errors.push(`${where}: tags.${group}: ${JSON.stringify(tag)} — одна из: ${Object.keys(known).join(', ')}. Новая — в TAGS (scripts/data-rules.mjs)`);
       else if (list.indexOf(tag) !== i) errors.push(`${where}: tags.${group}: «${tag}» записана дважды`);
     });
-    // any — «на любой случай», а следом — когда особенно к месту; в другом порядке читается наоборот
-    if (list.indexOf('any') > 0) errors.push(`${where}: tags.${group}: «any» — первой: ["any", ${list.filter((tag) => tag !== 'any').map((tag) => JSON.stringify(tag)).join(', ')}]`);
   }
 }
 
@@ -712,7 +710,7 @@ function toColorCodes(rawColors, field, errors) {
  *   findings: { charm } | { text } | { bracelet: [{ part, brand, metal }] } }.
  * HTML собирает сайт (src/utils/materials.ts) — с переводом приписок. Пусто — undefined
  */
-function toMaterials(materials, at, errors, category, onSite) {
+function toMaterials(materials, at, errors, category) {
   if (typeof materials !== 'object' || materials === null || Array.isArray(materials)) {
     errors.push(`${at}: "materials" теперь объект: { "beads": { "toho-aiko": ["41", "PF557"] }, "threads": { "fireline": ["smoke"] }, "findings": … }`);
     return undefined;
@@ -794,12 +792,11 @@ function toMaterials(materials, at, errors, category, onSite) {
 
   // Цвета бисера — секрет автора купленной схемы: остаются в базе, на сайт не уходят даже в данных
   if ('secretColors' in materials) errors.push(`${at}: "secretColors" теперь "colorsPublic": "yes", "no" или "replaced"`);
-  // У изделия на сайте — обязательно: решить осознанно, можно ли показывать цвета (у скрытых пустое = yes)
-  if (onSite && materials.colorsPublic === undefined) {
-    errors.push(`${at}: нужен "materials.colorsPublic" — можно ли публиковать цвета бисера: ${COLORS_PUBLIC.join(', ')} (или "site": false)`);
-  }
-  const colorsPublic = materials.colorsPublic ?? 'yes';
-  if (!COLORS_PUBLIC.includes(colorsPublic)) {
+  // Обязательно у всех, и у скрытых: решить осознанно, можно ли показывать цвета (копирайт автора схемы)
+  const colorsPublic = materials.colorsPublic;
+  if (colorsPublic === undefined) {
+    errors.push(`${at}: нужен "materials.colorsPublic" — можно ли публиковать цвета бисера: ${COLORS_PUBLIC.join(', ')}`);
+  } else if (!COLORS_PUBLIC.includes(colorsPublic)) {
     errors.push(`${at}: "materials.colorsPublic" — одно из ${COLORS_PUBLIC.join(', ')}, а сейчас ${JSON.stringify(colorsPublic)}`);
   }
   if (colorsPublic === 'no') for (const bead of beads) bead.colors = [];
@@ -877,6 +874,8 @@ function withoutEmpty(value, where, errors, field = '') {
 function isPartialDate(value) {
   const match = typeof value === 'string' && value.match(PARTIAL_DATE_RE);
   if (!match) return false;
+  // W5 — с 29-го: в феврале невисокосного года его нет
+  if (match[4] === '5') return new Date(Date.UTC(+match[1], +match[2], 0)).getUTCDate() >= 29;
   if (!match[3]) return true;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);

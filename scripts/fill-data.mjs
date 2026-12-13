@@ -62,7 +62,6 @@ const ITEM = () => ({
   craftedAt: '',
   /** Только у штук у партнёров — там обязательно; у штук в мастерской поля нет */
   consignedAt: '',
-  out: { type: '', date: '', paid: '', privateNote: '' },
   /** Только у брелков (category: charm) — там обязательно: keys, phone, mirror, bag */
   attachTo: '',
   maker: '',
@@ -76,6 +75,7 @@ const ITEM = () => ({
    * findings у браслета, fastener у брелка, earWires у серёг (дописывает fillFindings)
    */
   materials: { colorsPublic: '', beads: {}, additionalBeads: {}, threads: {} },
+  out: { type: '', date: '', paid: '', privateNote: '' },
 });
 
 /** Размер и вес по категории: все поля, пустыми (видно, что вписать); заполненное не трогаем */
