@@ -353,8 +353,13 @@ async function collect(dataDir, errors, logger) {
       }
       familyOf.set(member.product, id);
     }
+    // notInBase — члены семейства, которых ещё нет в базе: только для себя, на сайт не идёт
+    const { notInBase } = data;
+    if (notInBase !== undefined && (!Array.isArray(notInBase) || notInBase.some((name) => typeof name !== 'string' || name.trim() === ''))) {
+      errors.push(`${FAMILIES_DIR}/${file}: "notInBase" — список названий изделий, которых ещё нет в базе: ["Mystic Grey Starlit"]`);
+    }
     const members = (data.members ?? []).filter((member) => products.has(member.product)).map(toSiteNote);
-    const { $schema, ...familyData } = data;
+    const { $schema, notInBase: _private, ...familyData } = data;
     if (members.length >= 2) {
       families.set(id, { $comment: GENERATED_NOTE, ...familyData, members });
     } else {
@@ -436,8 +441,8 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
     if (itemOwners.has(item.id)) errors.push(`${at}: id «${item.id}» уже есть у штуки в «${itemOwners.get(item.id)}»`);
     itemOwners.set(item.id, slug);
     if (!MAKERS.includes(item.maker)) errors.push(`${at}: "maker" — одно из ${MAKERS.join(', ')}`);
-    // altName — необязательно: своё имя штуки (Sunlit Orchard Early Pick). Пустым не пишется
-    if ('altName' in item && (typeof item.altName !== 'string' || item.altName.trim() === '')) errors.push(`${at}: "altName" — имя строкой, например "${data.title} Lite"; не нужно — уберите поле`);
+    // altName — необязательно: своё имя штуки (Sunlit Orchard: Early Pick). Пустым не пишется
+    if ('altName' in item && (typeof item.altName !== 'string' || item.altName.trim() === '')) errors.push(`${at}: "altName" — имя строкой, например "${data.title}: Lite"; не нужно — уберите поле`);
     if (data.category === 'charm') {
       if (!ATTACH_TO.includes(item.attachTo)) errors.push(`${at}: у брелка нужен "attachTo" — одно из ${ATTACH_TO.join(', ')}`);
     } else if ('attachTo' in item) {
@@ -465,38 +470,34 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
         if (!isPartialDate(out.date)) errors.push(`${at}: "out.date" — дата в формате ${DATE_FORMATS}, а сейчас ${JSON.stringify(out.date)}`);
         // paid — сколько реально получено, обязательно всегда: у продажи обычно равно price, у остальных исходов — 0
         if (!(Number.isInteger(out.paid) && out.paid >= 0)) {
-          errors.push(`${at}: нужен "out.paid" — сколько реально получено, в донгах числом (0 для gift, lost, kept)`);
+          errors.push(`${at}: нужен "out.paid" — сколько реально получено, в донгах числом (0 для gift, lost, kept, guest-selfmade)`);
         } else if (out.type !== 'sold' && out.paid !== 0) {
           errors.push(`${at}: у «${out.type}» "out.paid" должен быть 0`);
         }
+        if (out.type === 'guest-selfmade' && item.maker !== 'guest') errors.push(`${at}: "out.type": "guest-selfmade" — только у штук гостя ("maker": "guest")`);
         const extra = Object.keys(out).filter((key) => !OUT_FIELDS.includes(key));
         if (extra.length) errors.push(`${at}: лишние поля в "out": ${extra.join(', ')}`);
       }
     }
 
+    // Материалы обязательны у штук в наличии; у ушедших (out) их может не быть совсем — старые штуки, состав не помню
+    if (!('materials' in item) && out === undefined) errors.push(`${at}: у штуки в наличии нужны "materials" (у ушедших с "out" можно без них)`);
     const materials = 'materials' in item ? toMaterials(item.materials, at, errors, data.category) : undefined;
     if (materials) lastMaterials = materials;
     const size = toSize(item.size, at, errors, data.category);
     if (size) lastSize = size;
 
-    if (!LOCATION_ORDER.includes(item.location)) {
-      errors.push(`${at}: неизвестная точка «${item.location}» — одна из ${LOCATION_ORDER.join(', ')}`);
-      return;
-    }
-    // Партнёрам штуки отдаются на консигнацию — дата передачи нужна для накладных
-    if (item.location === 'atelier') {
-      if ('consignedAt' in item) errors.push(`${at}: "consignedAt" — только у штук у партнёров, а эта в мастерской`);
-    } else if (!isPartialDate(item.consignedAt)) {
-      errors.push(`${at}: у штуки в «${item.location}» нужен "consignedAt" — когда передана, в формате ${DATE_FORMATS}`);
-    }
+    // Где лежит — считается из консигнаций: открытая передача — у партнёра, иначе в мастерской
+    const location = toLocation(item, at, errors);
+    if (location === undefined) return;
     if (out !== undefined) return;
     if (materials) lastAvailableMaterials = materials;
     if (size) {
       lastAvailable = { size, id: item.id };
-      availableSizes.push({ size, id: item.id, location: item.location });
+      availableSizes.push({ size, id: item.id, location });
     }
-    if (!available.has(item.location)) available.set(item.location, []);
-    available.get(item.location).push(item.price);
+    if (!available.has(location)) available.set(location, []);
+    available.get(location).push(item.price);
   });
 
   // Ремейк — когда в Далате штук нет: все заказы и доставка — из Далата, партнёры ничего не отправляют,
@@ -792,7 +793,7 @@ function toMaterials(materials, at, errors, category) {
 
   // Цвета бисера — секрет автора купленной схемы: остаются в базе, на сайт не уходят даже в данных
   if ('secretColors' in materials) errors.push(`${at}: "secretColors" теперь "colorsPublic": "yes", "no" или "replaced"`);
-  // Обязательно у всех, и у скрытых: решить осознанно, можно ли показывать цвета (копирайт автора схемы)
+  // Обязательно, если materials есть, и у скрытых: решить осознанно, можно ли показывать цвета (копирайт автора схемы)
   const colorsPublic = materials.colorsPublic;
   if (colorsPublic === undefined) {
     errors.push(`${at}: нужен "materials.colorsPublic" — можно ли публиковать цвета бисера: ${COLORS_PUBLIC.join(', ')}`);
@@ -869,6 +870,89 @@ function withoutEmpty(value, where, errors, field = '') {
     return entries.length ? Object.fromEntries(entries) : undefined;
   }
   return value;
+}
+
+const CONSIGNMENT_FIELDS = ['location', 'from', 'to', 'documented', 'price', 'privateNote'];
+const PARTNERS = LOCATION_ORDER.filter((id) => id !== 'atelier');
+
+/**
+ * Консигнации штуки (`consignments`) → где она сейчас: последняя передача без `to` — у этого партнёра, иначе — atelier.
+ * У ушедшей штуки (out) все передачи закрыты: ушла прямо с консигнации — `to` последней = `out.date`,
+ * раньше — забрали назад, и ушла она уже из мастерской. Передачи идут по порядку и не пересекаются;
+ * `from` можно пропустить, если дата неизвестна: у закрытой передачи (с `to`) — всегда, у открытой — только при `documented`;
+ * `price` — только у закрытых передач: нынешняя цена — в price штуки. undefined — штуку дальше не считаем
+ */
+function toLocation(item, at, errors) {
+  if ('location' in item || 'consignedAt' in item) {
+    errors.push(`${at}: "location" и "consignedAt" заменены на "consignments": [{ "location": "ngay-mai", "from": "2026-11-02" }] — запустите npm run fill-data`);
+    return LOCATION_ORDER.includes(item.location) ? item.location : undefined;
+  }
+  const list = item.consignments ?? [];
+  if (!Array.isArray(list)) {
+    errors.push(`${at}: "consignments" — список передач: [{ "location", "from", "to"? }]`);
+    return undefined;
+  }
+  let prevEnd; // [поле, дата] — до неё должна начаться следующая передача
+  list.forEach((entry, i) => {
+    const field = `${at}, consignments[${i}]`;
+    const fail = (message) => errors.push(`${field}: ${message}`);
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return fail('передача — объект { "location", "from", "to"? }');
+    const extra = Object.keys(entry).filter((key) => !CONSIGNMENT_FIELDS.includes(key));
+    if (extra.length) fail(`лишние поля: ${extra.join(', ')} — можно ${CONSIGNMENT_FIELDS.join(', ')}`);
+    if (!PARTNERS.includes(entry.location)) fail(`"location" — точка партнёра: ${PARTNERS.join(', ')}, а сейчас ${JSON.stringify(entry.location)}`);
+    for (const key of ['from', 'to', 'documented']) {
+      if (key in entry && !isPartialDate(entry[key])) fail(`"${key}" — дата в формате ${DATE_FORMATS}, а сейчас ${JSON.stringify(entry[key])}`);
+    }
+    // Когда отдали, бывает неизвестно: у закрытой передачи from можно пропустить, у открытой нужна хоть одна дата — для накладных
+    if (!('to' in entry) && !('from' in entry) && !('documented' in entry)) fail('нужен "from" — когда передана (у штуки, которая там сейчас, — "from" или "documented")');
+    if (!('to' in entry) && i < list.length - 1) fail('у передачи без "to" штука ещё там — после неё других передач быть не может');
+    // Ушла от партнёра (продана, подарена…) — передача закрыта днём ухода: "to" = "out.date"
+    // Ушла (out) прямо с консигнации — передача закрывается днём ухода: "to" = "out.date" (fill-data дописывает сам).
+    // Закрыта раньше — забрали назад, и штука ушла уже из мастерской: to только не позже out.date
+    if (!('to' in entry) && item.out !== undefined) fail(`штука ушла (out) прямо с консигнации — закройте передачу днём ухода: "to": ${JSON.stringify(item.out?.date ?? '')}`);
+    if ('price' in entry) {
+      if (!isPrice(entry.price)) fail(`"price" — цена в донгах числом без кавычек, а сейчас ${JSON.stringify(entry.price)}`);
+      else if (!('to' in entry)) fail('"price" — только у закрытых передач (с "to"): нынешняя цена — в "price" штуки');
+      else if (entry.price === item.price) fail('"price" такая же, как у штуки, — уберите: пишется, только если отличалась');
+    }
+    // Порядок дат: передача после прошлой и после того, как сплели; забрали после того, как отдали
+    const start = entry.from ?? entry.documented;
+    const checks = [
+      ['craftedAt', item.craftedAt, 'from', entry.from],
+      [...(prevEnd ?? []), 'from', start],
+      ['from', entry.from, 'documented', entry.documented],
+      ['from', start, 'to', entry.to],
+      ['documented', entry.documented, 'to', entry.to],
+      ['to', entry.to, 'out.date', i === list.length - 1 ? item.out?.date : undefined],
+    ];
+    for (const [aName, a, bName, b] of checks) {
+      if (aName && isPartialDate(a) && isPartialDate(b) && dateRange(a)[0] > dateRange(b)[1]) fail(`"${bName}" ${b} раньше, чем ${aName} ${a}`);
+    }
+    if ('to' in entry) prevEnd = ['to прошлой передачи', entry.to];
+  });
+  // С ошибками — всё равно лучшая догадка, чтобы не сыпались следом ошибки наличия: сборка и так упадёт
+  const last = list.at(-1);
+  return last && !('to' in last) && PARTNERS.includes(last.location) ? last.location : 'atelier';
+}
+
+/** Неполная дата → [первый день, последний день] в виде ГГГГ-ММ-ДД, для сравнения строками */
+function dateRange(value) {
+  const [year, part, day] = value.split('-');
+  const pad = (n) => String(n).padStart(2, '0');
+  const lastDay = (m) => new Date(Date.UTC(+year, m, 0)).getUTCDate();
+  if (!part) return [`${year}-01-01`, `${year}-12-31`];
+  if (part[0] === 'Q' || part[0] === 'H') {
+    const months = part[0] === 'Q' ? 3 : 6;
+    const end = +part[1] * months;
+    return [`${year}-${pad(end - months + 1)}-01`, `${year}-${pad(end)}-${lastDay(end)}`];
+  }
+  if (!day) return [`${year}-${part}-01`, `${year}-${part}-${lastDay(+part)}`];
+  if (day[0] === 'W') {
+    const first = (+day[1] - 1) * 7 + 1;
+    return [`${year}-${part}-${pad(first)}`, `${year}-${part}-${pad(day[1] === '5' ? lastDay(+part) : first + 6)}`];
+  }
+  if (day[0] === 'H') return day[1] === '1' ? [`${year}-${part}-01`, `${year}-${part}-15`] : [`${year}-${part}-16`, `${year}-${part}-${lastDay(+part)}`];
+  return [value, value];
 }
 
 function isPartialDate(value) {

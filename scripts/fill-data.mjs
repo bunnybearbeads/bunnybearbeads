@@ -55,13 +55,15 @@ const PRODUCT = () => ({
 
 const ITEM = () => ({
   id: '',
-  /** Необязательно: своё имя штуки с особенностью, не дотягивающей до вариации (Sunlit Orchard Early Pick); пустым не вписывается */
+  /** Необязательно: своё имя штуки с особенностью, не дотягивающей до вариации (Sunlit Orchard: Early Pick); пустым не вписывается */
   altName: '',
   price: '',
-  location: '',
   craftedAt: '',
-  /** Только у штук у партнёров — там обязательно; у штук в мастерской поля нет */
-  consignedAt: '',
+  /**
+   * Передачи партнёрам по порядку: { location, from, to?, documented?, price?, privateNote? }. Последняя без to — штука там;
+   * нет открытой — в мастерской. Шаблон нового изделия — с одной пустой передачей
+   */
+  consignments: [{ location: '', from: '' }],
   /** Только у брелков (category: charm) — там обязательно: keys, phone, mirror, bag */
   attachTo: '',
   maker: '',
@@ -154,6 +156,14 @@ function fill(template, data) {
   return out;
 }
 
+/** Копия объекта с новым ключом сразу после after (или в конце): { location, from, to, price } */
+function insertAfter(object, after, key, value) {
+  const entries = Object.entries(object);
+  const at = entries.findIndex(([k]) => k === after);
+  entries.splice(at === -1 ? entries.length : at + 1, 0, [key, value]);
+  return Object.fromEntries(entries);
+}
+
 const isBlank = (v) =>
   v === '' || (Array.isArray(v) && v.every(isBlank)) || (isPlainObject(v) && Object.values(v).every(isBlank));
 
@@ -210,9 +220,9 @@ const COLOR_FIELDS = ['beads', 'additionalBeads', 'threads'];
 function inlineColors(data) {
   const inline = [];
   const items = (data.items ?? []).map((item) => {
-    if (!isPlainObject(item?.materials)) return item;
-    const materials = { ...item.materials };
-    for (const field of COLOR_FIELDS) {
+    if (!isPlainObject(item)) return item;
+    const materials = isPlainObject(item.materials) ? { ...item.materials } : item.materials;
+    for (const field of isPlainObject(materials) ? COLOR_FIELDS : []) {
       if (!isPlainObject(materials[field])) continue;
       materials[field] = Object.fromEntries(Object.entries(materials[field]).map(([key, colors]) => {
         if (!Array.isArray(colors) || colors.length === 0 || colors.some((c) => typeof c === 'object' && c !== null)) return [key, colors];
@@ -236,11 +246,14 @@ function inlineColors(data) {
   return { data: prepared, inline };
 }
 
+/** Массив одной строкой, с пробелами как у людей: ["10", "201"] */
+const inlineJson = (value) => `[${value.map((c) => JSON.stringify(c)).join(', ')}]`;
+
 function write(file, data) {
   const { data: prepared, inline } = inlineColors(compactImages(data));
   const content = `${JSON.stringify(prepared, null, 2)
     .replace(EMPTY_TEXT_RE, '{ "en": "", "ru": "", "vi": "" }')
-    .replace(/"@@inline-colors-(\d+)@@"/g, (_, i) => `[${inline[i].map((c) => JSON.stringify(c)).join(', ')}]`)}\n`;
+    .replace(/"@@inline-colors-(\d+)@@"/g, (_, i) => inlineJson(inline[i]))}\n`;
   if (fs.readFileSync(file, 'utf8') === content) return false;
   fs.writeFileSync(file, content);
   return true;
@@ -293,11 +306,23 @@ function fillBase(dataDir) {
     result.items = (data.items ?? []).map((source) => {
       let item = isPlainObject(productSize) && !isPlainObject(source.size) ? { ...source, size: productSize } : source;
       if (productLayers !== undefined && !isBlank(productLayers) && (item.layers === undefined || isBlank(item.layers))) item = { ...item, layers: productLayers };
+      // location + consignedAt (до 15.12.2026) → consignments: у партнёра — одна открытая передача, в мастерской — ничего
+      if ('location' in item || 'consignedAt' in item) {
+        const { location, consignedAt, ...rest } = item;
+        item = location && location !== LOCATIONS[0] && !('consignments' in rest)
+          ? { ...rest, consignments: [{ location, from: consignedAt ?? '' }] }
+          : rest;
+      }
       const filled = fill(ITEM(), item);
+      if (isBlank(filled.consignments) && !isNew) delete filled.consignments;
+      // Ушла от партнёра — передача закрывается днём ухода: to = out.date (с 15.12.2026)
+      const lastConsignment = Array.isArray(filled.consignments) ? filled.consignments.at(-1) : undefined;
+      if (isPlainObject(lastConsignment) && !('to' in lastConsignment) && lastConsignment.location && typeof item.out?.date === 'string' && item.out.date !== '') {
+        filled.consignments = [...filled.consignments.slice(0, -1), insertAfter(lastConsignment, 'from', 'to', item.out.date)];
+      }
       if (filled.altName === '') delete filled.altName;
       if (result.category !== 'charm' && filled.layers === '') delete filled.layers;
       filled.size = fillSize(filled.size, result.category);
-      if (filled.location === LOCATIONS[0] && filled.consignedAt === '') delete filled.consignedAt;
       // Нет out — штука в наличии: пустой шаблон не вписываем
       if (isBlank(filled.out)) delete filled.out;
       if (result.category !== 'charm' && filled.attachTo === '') delete filled.attachTo;

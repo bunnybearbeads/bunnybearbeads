@@ -26,7 +26,7 @@
     color: #ffffff;
 }
 
-.gallery__control:active {
+.gallery__control:not(:disabled):active {
     transform: translateY(1px);
 }
 

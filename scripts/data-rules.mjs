@@ -8,8 +8,8 @@
  * (в демо-базе — свои копии).
  * Каждый JSON ссылается на свою полем `"$schema"` — его вписывает `npm run fill-data`. Редактор по нему
  * подсказывает поля и значения (Ctrl+Пробел), показывает описание при наведении и подчёркивает ошибки.
- * Схема — только подсказка: всё, что в ней не выразить (attachTo только у брелков, consignedAt только
- * у партнёров, одна цена у штук в наличии…), проверяет сборка.
+ * Схема — только подсказка: всё, что в ней не выразить (attachTo только у брелков, порядок дат в consignments,
+ * одна цена у штук в наличии…), проверяет сборка.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,13 @@ import path from 'node:path';
 /** Порядок точек в данных и на сайте. Должен совпадать с src/config/locations.ts */
 /** atelier — своя мастерская (сейчас в Далате): id не привязан к городу на случай переезда */
 export const LOCATION_ORDER = ['atelier', 'ngay-mai', 'cat-food'];
-export const MAKERS = ['bunny', 'bear'];
+/** Кто сплёл штуку (`items[].maker`): значение → пояснение в подсказке редактора. На сайт не выводится */
+export const MAKER_HINTS = {
+  bunny: 'плетёт большинство — по умолчанию',
+  bear: 'bear',
+  guest: 'гость: сплёл не один из нас, а друг или знакомый в мастерской (кто — в privateNote)',
+};
+export const MAKERS = Object.keys(MAKER_HINTS);
 /** credits.crafter — под каким именем плетение подписано на сайте; credits.photographer — авторы фото. Новое имя — сюда */
 export const CREDIT_CRAFTERS = ['bunnybearbeads', 'tonybrickstitch'];
 export const PHOTOGRAPHERS = ['tolaxoaii_04'];
@@ -105,6 +111,8 @@ export const TAGS = {
     unicorns: 'единороги',
     ghosts: 'призраки',
     angels: 'ангелы',
+    snowmen: 'снеговики',
+    'gingerbread-men': 'имбирные человечки',
   },
   nature: {
     flowers: 'цветы',
@@ -122,7 +130,8 @@ export const TAG_GROUP_NAMES = {
   theme: 'Основные', season: 'Сезон', occasion: 'Праздник', audience: 'Для кого', region: 'Регион, страна', creatures: 'Существа', nature: 'Природа', food: 'Еда',
 };
 /** Исход штуки (`out.type`): продана, подарена, брак или потеря, оставили себе */
-export const OUT_TYPES = ['sold', 'gift', 'lost', 'kept'];
+/** guest-selfmade — сплёл гость (maker: guest) для себя и забрал: штука не наша, но в истории остаётся */
+export const OUT_TYPES = ['sold', 'gift', 'lost', 'kept', 'guest-selfmade'];
 /**
  * Типы бисера для `items[].materials.beads`: ключ — название, как пишется на сайте (не переводится).
  * Delica 11/0 и 10/0 — разные типы. short — подпись цветов, когда бисера два («Delica colors: …»);
@@ -285,12 +294,13 @@ export const ITEM_ID_RE = /^[A-Z]{3,4}\d{2}$/;
 /**
  * Дата может быть неполной: точная (2026-11-01), только месяц (2026-11 — например, NGÀY MAI сообщает
  * продажи за месяц без дат), неделя месяца (2026-07-W2 — день не помню, а неделю знаю: W1 — 1–7, W2 — 8–14, W3 — 15–21,
- * W4 — 22–28, W5 — с 29-го до конца месяца), квартал (2026-Q3), полугодие (2026-H1) или только год (2024 — для старых записей)
+ * W4 — 22–28, W5 — с 29-го до конца месяца), половина месяца (2026-05-H2: H1 — 1–15, H2 — с 16-го до конца месяца),
+ * квартал (2026-Q3), полугодие (2026-H1) или только год (2024 — для старых записей)
  */
-export const PARTIAL_DATE_RE = /^(\d{4})(?:-(?:(0[1-9]|1[0-2])(?:-(?:(\d{2})|W([1-5])))?|Q[1-4]|H[12]))?$/;
-export const DATE_FORMATS = '2026-11-01, 2026-11-W2, 2026-11, 2026-Q3, 2026-H1 или 2026';
+export const PARTIAL_DATE_RE = /^(\d{4})(?:-(?:(0[1-9]|1[0-2])(?:-(?:(\d{2})|W([1-5])|H([12])))?|Q[1-4]|H[12]))?$/;
+export const DATE_FORMATS = '2026-11-01, 2026-11-W2, 2026-11-H2, 2026-11, 2026-Q3, 2026-H1 или 2026';
 /** Подсказка к датам в редакторе — подробнее, чем DATE_FORMATS в ошибках сборки */
-const DATE_HINT = 'Формат ГГГГ-ММ-ДД: 2026-11-01. День и месяц можно опустить, если точно не помню: 2026-11 или просто 2026. Можно неделю месяца — 2026-11-W2 (W1 — 1–7 число, W2 — 8–14, W3 — 15–21, W4 — 22–28, W5 — с 29-го), квартал — 2026-Q3 (Q1…Q4) или полугодие — 2026-H1 (H1, H2)';
+const DATE_HINT = 'Формат ГГГГ-ММ-ДД: 2026-11-01. День и месяц можно опустить, если точно не помню: 2026-11 или просто 2026. Можно неделю месяца — 2026-11-W2 (W1 — 1–7 число, W2 — 8–14, W3 — 15–21, W4 — 22–28, W5 — с 29-го), половину месяца — 2026-11-H2 (H1 — 1–15 число, H2 — с 16-го), квартал — 2026-Q3 (Q1…Q4) или полугодие — 2026-H1 (H1, H2)';
 
 /**
  * Служебная папка базы — всё, что не изделия: семейства, схемы, демо-база, заметки.
@@ -306,8 +316,9 @@ export const DEMO_DIR = `${SYSTEM_DIR}/demo`;
 export const THUMBS_DIR = '_thumbs';
 export const THUMB_EXTENSIONS = ['.png', '.jpg', '.jpeg'];
 /**
- * Ключ для сравнения имени папки и файла thumb: без регистра, а символы, которые Фигма и файловые системы
- * в именах файлов заменяют (`:` → `_`), считаются одинаковыми. «Sunlit Orchard: Early Pick» = «Sunlit Orchard_ Early Pick»
+ * Ключ для сравнения имени папки и файла thumb: без регистра. Двоеточия в именах файлов и папок нет — пишем минус:
+ * «Sunlit Orchard: Early Pick» → «Sunlit Orchard - Early Pick». На случай экспорта из Фигмы (она меняет `:` на `_`)
+ * эти символы по-прежнему считаются одинаковыми
  */
 export const thumbKey = (name) => name.normalize('NFC').toLowerCase().replace(/[:/\\?*"<>|_]/g, '_').trim();
 export const PRODUCT_SCHEMA_FILE = `${SYSTEM_DIR}/product.schema.json`;
@@ -365,6 +376,7 @@ function dateExamples(now = new Date()) {
   return [
     [`${year}-${month}-${day}`, 'точная дата: год-месяц-день'],
     [`${year}-${month}-W${Math.min(Math.ceil(now.getDate() / 7), 5)}`, 'неделя месяца: W1 — 1–7, W2 — 8–14 … W5 — с 29-го'],
+    [`${year}-${month}-H${now.getDate() <= 15 ? 1 : 2}`, 'половина месяца: H1 — 1–15, H2 — с 16-го'],
     [`${year}-${month}`, 'только месяц — день не помню'],
     [`${year}-Q${Math.floor(now.getMonth() / 3) + 1}`, 'квартал: Q1…Q4'],
     [`${year}-H${now.getMonth() < 6 ? 1 : 2}`, 'полугодие: H1, H2'],
@@ -575,16 +587,36 @@ function baseProductSchema() {
         type: 'object',
         properties: {
           id: { description: '3–4 заглавные буквы и две цифры: PWST01. Уникален по всей базе', ...pattern(ITEM_ID_RE) },
-          altName: { type: 'string', minLength: 1, description: 'Необязательно: своё имя штуки, когда у неё есть особенность, но на вариацию не тянет: Sunlit Orchard Early Pick, Sir Muffin Lite. Полностью, по-английски' },
+          altName: { type: 'string', minLength: 1, description: 'Необязательно: своё имя штуки, когда у неё есть особенность, но на вариацию не тянет: Sunlit Orchard: Early Pick, Sir Muffin the Flat-Nosed Lite. Полностью, по-английски' },
           price: price('Цена в донгах, число без кавычек: 320000'),
-          location: choice(LOCATION_ORDER, 'Где лежит: atelier — своя мастерская, остальные — партнёры'),
           craftedAt: date('Когда сплетена'),
-          consignedAt: date('Только у штук у партнёров: когда передана'),
+          consignments: {
+            type: 'array',
+            description: 'Консигнации — передачи партнёрам по порядку. Последняя без "to" — штука сейчас там. Нет открытой передачи — штука в мастерской (atelier). У ушедшей (out) все закрыты: ушла от партнёра — "to" = "out.date"',
+            items: {
+              type: 'object',
+              properties: {
+                location: choice(LOCATION_ORDER.filter((id) => id !== 'atelier'), 'Точка партнёра'),
+                from: date('Когда передана. Неизвестно — пропустить: у закрытой передачи (с to) можно всегда, у открытой — только если есть documented'),
+                to: date('Когда передача закончилась: забрали назад или штука ушла от партнёра (тогда = out.date). Нет только у передачи штуки, которая там сейчас'),
+                documented: date('Когда передача оформлена официально, если позже from: штука уже лежала без документов (2026-11-02 — договор с NGÀY MAI)'),
+                price: price('Цена в эту передачу, только у закрытых (с to) и только если отличалась от нынешней price штуки. Сменили цену, не забирая штуку, — закрыть передачу днём смены со старой ценой здесь и начать новую с from того же дня'),
+                privateNote: { type: 'string', description: 'Для себя' },
+              },
+              additionalProperties: false,
+            },
+          },
           out: {
             type: 'object',
             description: 'Исход: штука ушла. Нет out — штука в наличии',
             properties: {
-              type: choice(OUT_TYPES, 'sold — продана, gift — подарена, lost — брак или потеря, kept — оставили себе'),
+              type: choiceWithHints({
+                sold: 'продана',
+                gift: 'подарена',
+                lost: 'брак или потеря',
+                kept: 'оставили себе',
+                'guest-selfmade': 'сплёл гость (maker: guest) для себя и забрал',
+              }, 'Как ушла'),
               date: date('Когда ушла'),
               paid: { description: 'Сколько реально получено, в донгах, число без кавычек (0 — не продажа)', anyOf: [{ type: 'integer', minimum: 0 }, empty] },
               privateNote: { type: 'string', description: 'Для себя, на сайт не попадает' },
@@ -592,7 +624,7 @@ function baseProductSchema() {
             additionalProperties: false,
           },
           attachTo: choice(ATTACH_TO, 'Только у брелков: на что сделана'),
-          maker: choice(MAKERS, 'Кто сплёл'),
+          maker: choiceWithHints(MAKER_HINTS, 'Кто сплёл'),
           privateNote: { type: 'string', description: 'Для себя, на сайт не попадает' },
           layers: {
             description: 'Только у брелков: слоёв плетения у этой штуки, целое число от 1 без кавычек. 1 — один слой; 2 — два слоя кирпичиком: плотнее, объёмнее',
@@ -601,7 +633,7 @@ function baseProductSchema() {
           size: {},
           materials: {
             type: 'object',
-            description: 'Материалы штуки. На сайте — материалы последней штуки в наличии',
+            description: 'Материалы штуки. Обязательно у штук в наличии, у ушедших (out) можно без них. На сайте — материалы последней штуки в наличии',
             properties: {
               colorsPublic: choiceWithHints({
                 yes: 'можно публиковать',
@@ -656,6 +688,11 @@ export function familySchema(slugs) {
           },
           additionalProperties: false,
         },
+      },
+      notInBase: {
+        type: 'array',
+        description: 'Изделия семейства, которых ещё нет в базе: названия по-английски, Mystic Grey Starlit. Только для себя — на сайт не попадает. Заведёте изделие — перенесите в members',
+        items: { type: 'string', minLength: 1 },
       },
     },
     additionalProperties: false,
