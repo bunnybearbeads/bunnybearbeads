@@ -303,11 +303,17 @@ export const DATE_FORMATS = '2026-11-01, 2026-11-W2, 2026-11-H2, 2026-11, 2026-Q
 const DATE_HINT = 'Формат ГГГГ-ММ-ДД: 2026-11-01. День и месяц можно опустить, если точно не помню: 2026-11 или просто 2026. Можно неделю месяца — 2026-11-W2 (W1 — 1–7 число, W2 — 8–14, W3 — 15–21, W4 — 22–28, W5 — с 29-го), половину месяца — 2026-11-H2 (H1 — 1–15 число, H2 — с 16-го), квартал — 2026-Q3 (Q1…Q4) или полугодие — 2026-H1 (H1, H2)';
 
 /**
- * Служебная папка базы — всё, что не изделия: семейства, схемы, демо-база, заметки.
+ * Служебная папка базы — всё, что не изделия: схемы, демо-база, заметки.
  * Папки с «_» в начале сборка изделиями не считает. У демо-базы — своя такая же
  */
 export const SYSTEM_DIR = '_system';
-export const FAMILIES_DIR = `${SYSTEM_DIR}/families`;
+/**
+ * Семейства — в корне базы, папка на семейство, как у изделий: _families/biju-paws-cats/biju-paws-cats.json.
+ * Имя папки = id семейства; рядом — что угодно (фото семейства). Файлы прямо в _families сборка не читает
+ */
+export const FAMILIES_DIR = '_families';
+/** До 14.12.2026 семейства лежали файлами здесь — сборка напомнит перенести */
+export const OLD_FAMILIES_DIR = `${SYSTEM_DIR}/families`;
 export const DEMO_DIR = `${SYSTEM_DIR}/demo`;
 /**
  * Превью 40:22 для плашки семейства (thumb) — одной папкой в корне базы, экспорт из Фигмы пачкой.
@@ -323,9 +329,20 @@ export const THUMB_EXTENSIONS = ['.png', '.jpg', '.jpeg'];
 export const thumbKey = (name) => name.normalize('NFC').toLowerCase().replace(/[:/\\?*"<>|_]/g, '_').trim();
 export const PRODUCT_SCHEMA_FILE = `${SYSTEM_DIR}/product.schema.json`;
 export const FAMILY_SCHEMA_FILE = `${SYSTEM_DIR}/family.schema.json`;
-/** Значение "$schema" в JSON: путь от файла изделия (Lumi/Lumi.json) и семейства (_system/families/cats.json) */
+/** Значение "$schema" в JSON: путь от файла изделия (Lumi/Lumi.json) и семейства (_families/cats/cats.json) */
 export const PRODUCT_SCHEMA_REF = `../${PRODUCT_SCHEMA_FILE}`;
-export const FAMILY_SCHEMA_REF = '../family.schema.json';
+export const FAMILY_SCHEMA_REF = `../../${FAMILY_SCHEMA_FILE}`;
+
+/** Семейства базы: папки в _families (без «.» и «_» в начале) → { id, file }, file — <id>/<id>.json, может не существовать */
+export function familyEntries(dataDir) {
+  const dir = path.join(dataDir, FAMILIES_DIR);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !/^[._]/.test(entry.name))
+    .map((entry) => entry.name)
+    .sort()
+    .map((id) => ({ id, file: path.join(dir, id, `${id}.json`) }));
+}
 
 /** slug всех изделий базы — для подсказок в семействах */
 export function productSlugs(dataDir) {

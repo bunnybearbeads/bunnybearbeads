@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TAGS, BRACELET_PARTS, braceletOptions, LEGACY_BRACELET_KEYS, FINDINGS_FIELDS, THREAD_TYPES, LEGACY_KEYS, toKey, SIZE_FIELDS, DEMO_DIR, FAMILIES_DIR, FAMILY_SCHEMA_REF, LOCATION_ORDER, PRODUCT_SCHEMA_REF, schemaFiles } from './data-rules.mjs';
+import { TAGS, BRACELET_PARTS, braceletOptions, LEGACY_BRACELET_KEYS, FINDINGS_FIELDS, THREAD_TYPES, LEGACY_KEYS, toKey, SIZE_FIELDS, DEMO_DIR, familyEntries, FAMILY_SCHEMA_REF, LOCATION_ORDER, PRODUCT_SCHEMA_REF, schemaFiles } from './data-rules.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = path.join(ROOT, 'data');
@@ -337,17 +337,14 @@ function fillBase(dataDir) {
     if (write(file, result)) changed += 1;
   }
 
-  const familiesDir = path.join(dataDir, FAMILIES_DIR);
-  if (fs.existsSync(familiesDir)) {
-    for (const name of fs.readdirSync(familiesDir).filter((f) => f.endsWith('.json')).sort()) {
-      const file = path.join(familiesDir, name);
-      const data = read(file);
-      const result = fill(FAMILY(), data);
-      result.$schema = FAMILY_SCHEMA_REF;
-      result.members = (data.members ?? []).map((member) => fill(MEMBER(), member));
-      if ('$schema' in data) dropAddedBlanks(result, data);
-      if (write(file, result)) changed += 1;
-    }
+  for (const { file } of familyEntries(dataDir)) {
+    if (!fs.existsSync(file)) continue;
+    const data = read(file);
+    const result = fill(FAMILY(), data);
+    result.$schema = FAMILY_SCHEMA_REF;
+    result.members = (data.members ?? []).map((member) => fill(MEMBER(), member));
+    if ('$schema' in data) dropAddedBlanks(result, data);
+    if (write(file, result)) changed += 1;
   }
 
   // Схемы для подсказок — после изделий: в схеме семейства список slug

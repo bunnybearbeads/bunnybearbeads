@@ -8,8 +8,8 @@
  *       Lumi.json ← данные изделия, имя = имя папки: данные сайта, штуки (items), privateNote, даты
  *       site/…           ← фото и видео; на сайт попадают только файлы, указанные в JSON изделия
  *       …              ← что угодно ещё: процесс, схемы, черновики
+ *     _families/       ← семейства, папка на семейство: cats/cats.json, рядом — фото семейства
  *     _system/         ← служебное (папки с «_» в начале — не изделия):
- *       families/*.json  ← семейства
  *       *.schema.json    ← подсказки для редактора (scripts/data-rules.mjs)
  *       demo/            ← демо-база той же структуры (со своей _system): примеры сложных случаев.
  *                          На сайт — только с DATA_DEMO=1 (`npm run dev:demo`), вместо настоящей базы
@@ -41,7 +41,7 @@ import ffmpegPath from 'ffmpeg-static';
 import { generateMissingPosters } from './generate-posters.mjs';
 import { photoFiles, photoWidths, readPhotoSize, syncPhotos } from './photos.mjs';
 import {
-  ADDITIONAL_BEAD_COLORS, ADDITIONAL_BEADS, ATTACH_TO, BEADS, BRACELET_PARTS, braceletOptions, CATEGORIES, CHARM_FINDING_KEYS, FINDINGS_FIELDS, LEGACY_KEYS, TAGS, COLORS_PUBLIC, CREDIT_CRAFTERS, PHOTOGRAPHERS, SIZE_FIELDS, DATE_FORMATS, DEMO_DIR, FAMILIES_DIR, ITEM_ID_RE, LOCATION_ORDER, MAKERS, MATERIAL_FIELDS, OUT_TYPES, THREADS, PARTIAL_DATE_RE, SLUG_RE,
+  ADDITIONAL_BEAD_COLORS, ADDITIONAL_BEADS, ATTACH_TO, BEADS, BRACELET_PARTS, braceletOptions, CATEGORIES, CHARM_FINDING_KEYS, FINDINGS_FIELDS, LEGACY_KEYS, TAGS, COLORS_PUBLIC, CREDIT_CRAFTERS, PHOTOGRAPHERS, SIZE_FIELDS, DATE_FORMATS, DEMO_DIR, FAMILIES_DIR, familyEntries, OLD_FAMILIES_DIR, ITEM_ID_RE, LOCATION_ORDER, MAKERS, MATERIAL_FIELDS, OUT_TYPES, THREADS, PARTIAL_DATE_RE, SLUG_RE,
   THUMB_EXTENSIONS, THUMBS_DIR, schemaFiles, thumbKey,
 } from './data-rules.mjs';
 
@@ -333,14 +333,18 @@ async function collect(dataDir, errors, logger) {
 
   // Семейства
   const families = new Map();
-  const familiesDir = path.join(dataDir, FAMILIES_DIR);
   const familyOf = new Map();
-  const familyFiles = fs.existsSync(familiesDir)
-    ? (await fsp.readdir(familiesDir)).filter((f) => f.endsWith('.json')).sort()
-    : [];
-  for (const file of familyFiles) {
-    const id = file.slice(0, -5);
-    const raw = await readJson(path.join(familiesDir, file), errors);
+  const oldFamiliesDir = path.join(dataDir, OLD_FAMILIES_DIR);
+  if (fs.existsSync(oldFamiliesDir) && fs.readdirSync(oldFamiliesDir).some((f) => f.endsWith('.json'))) {
+    errors.push(`${OLD_FAMILIES_DIR}: семейства теперь в ${FAMILIES_DIR}, папка на семейство — ${FAMILIES_DIR}/cats/cats.json`);
+  }
+  for (const { id, file: familyFile } of familyEntries(dataDir)) {
+    const file = `${id}/${id}.json`;
+    if (!fs.existsSync(familyFile)) {
+      errors.push(`${FAMILIES_DIR}/${id}: нет файла семейства ${file} — папка семейства называется как его id`);
+      continue;
+    }
+    const raw = await readJson(familyFile, errors);
     if (!raw) continue;
     checkRenamedNotes(raw, `${FAMILIES_DIR}/${file}`, errors);
     const data = withoutEmpty(raw, `${FAMILIES_DIR}/${file}`, errors) ?? {};
