@@ -96,19 +96,25 @@ export const TAGS = {
   creatures: {
     cats: 'кошки',
     dogs: 'собаки',
+    wolves: 'волки',
+    foxes: 'лисы',
     bunnies: 'кролики, зайцы',
     bears: 'медведи',
     birds: 'птицы',
     owls: 'совы',
+    bats: 'летучие мыши',
     butterflies: 'бабочки',
     penguins: 'пингвины',
     seals: 'тюлени',
     fish: 'рыбы',
     whales: 'киты',
+    seahorses: 'морские коньки',
     raccoons: 'еноты',
     sheep: 'овцы',
     horses: 'лошади',
+    pigs: 'свиньи',
     unicorns: 'единороги',
+    dinosaurs: 'динозавры',
     ghosts: 'призраки',
     angels: 'ангелы',
     snowmen: 'снеговики',
@@ -123,6 +129,7 @@ export const TAGS = {
   food: {
     fruits: 'фрукты, ягоды, авокадо — всё, что ботанически плод',
     sweets: 'сладости',
+    bread: 'хлеб, выпечка',
   },
 };
 /** Группа меток → подпись в подсказке редактора */
@@ -298,9 +305,14 @@ export const ITEM_ID_RE = /^[A-Z]{3,4}\d{2}$/;
  * квартал (2026-Q3), полугодие (2026-H1) или только год (2024 — для старых записей)
  */
 export const PARTIAL_DATE_RE = /^(\d{4})(?:-(?:(0[1-9]|1[0-2])(?:-(?:(\d{2})|W([1-5])|H([12])))?|Q[1-4]|H[12]))?$/;
+const PARTIAL_DATE_SRC = PARTIAL_DATE_RE.source.slice(1, -1);
+/** Дата или интервал из двух дат через « - »: 2026-04-21 - 2026-05-13 (для out.date и consignments[].to) */
+export const DATE_OR_INTERVAL_RE = new RegExp(`^(?:${PARTIAL_DATE_SRC})(?: - (?:${PARTIAL_DATE_SRC}))?$`);
 export const DATE_FORMATS = '2026-11-01, 2026-11-W2, 2026-11-H2, 2026-11, 2026-Q3, 2026-H1 или 2026';
+export const DATE_OR_INTERVAL_FORMATS = `${DATE_FORMATS}, либо интервал 2026-04-21 - 2026-05-13`;
 /** Подсказка к датам в редакторе — подробнее, чем DATE_FORMATS в ошибках сборки */
 const DATE_HINT = 'Формат ГГГГ-ММ-ДД: 2026-11-01. День и месяц можно опустить, если точно не помню: 2026-11 или просто 2026. Можно неделю месяца — 2026-11-W2 (W1 — 1–7 число, W2 — 8–14, W3 — 15–21, W4 — 22–28, W5 — с 29-го), половину месяца — 2026-11-H2 (H1 — 1–15 число, H2 — с 16-го), квартал — 2026-Q3 (Q1…Q4) или полугодие — 2026-H1 (H1, H2)';
+const DATE_INTERVAL_HINT = `${DATE_HINT}. Также можно интервал через « - »: 2026-04-21 - 2026-05-13`;
 
 /**
  * Служебная папка базы — всё, что не изделия: схемы, демо-база, заметки.
@@ -403,10 +415,10 @@ function dateExamples(now = new Date()) {
 const date = (description) => {
   const examples = dateExamples();
   return {
-    description: `${description}. ${DATE_HINT}`,
+    description: `${description}. ${DATE_INTERVAL_HINT}`,
     anyOf: [
       { enum: examples.map(([value]) => value), 'x-intellij-enum-metadata': Object.fromEntries(examples.map(([value, hint]) => [value, { description: hint }])) },
-      pattern(PARTIAL_DATE_RE),
+      pattern(DATE_OR_INTERVAL_RE),
     ],
   };
 };
@@ -543,6 +555,7 @@ function baseProductSchema() {
       $schema: { type: 'string' },
       site: { type: 'boolean', description: 'Показывать на сайте. С true нужно хотя бы одно фото в gallery' },
       needsPhoto: { type: 'boolean', description: 'Нужны новые фото изделия. На сайт не попадает, необязательно' },
+      needsSizePhoto: { type: 'boolean', description: 'Нужно фото, по которому виден размер изделия. На сайт не попадает, необязательно' },
       sort: { description: 'Место в каталоге: число без кавычек, меньше — выше. Без него — в конец, по алфавиту', anyOf: [{ type: 'number' }, empty] },
       title: { type: 'string', description: 'Название по-английски, не переводится. Уникально' },
       slug: { description: 'Адрес /catalog/<slug>: латиница строчными, цифры, дефисы. Уникален', ...pattern(SLUG_RE) },

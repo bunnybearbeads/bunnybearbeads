@@ -41,7 +41,7 @@ import ffmpegPath from 'ffmpeg-static';
 import { generateMissingPosters } from './generate-posters.mjs';
 import { photoFiles, photoWidths, readPhotoSize, syncPhotos } from './photos.mjs';
 import {
-  ADDITIONAL_BEAD_COLORS, ADDITIONAL_BEADS, ATTACH_TO, BEADS, BRACELET_PARTS, braceletOptions, CATEGORIES, CHARM_FINDING_KEYS, FINDINGS_FIELDS, LEGACY_KEYS, TAGS, COLORS_PUBLIC, CREDIT_CRAFTERS, PHOTOGRAPHERS, SIZE_FIELDS, DATE_FORMATS, DEMO_DIR, FAMILIES_DIR, familyEntries, OLD_FAMILIES_DIR, ITEM_ID_RE, LOCATION_ORDER, MAKERS, MATERIAL_FIELDS, OUT_TYPES, THREADS, PARTIAL_DATE_RE, SLUG_RE,
+  ADDITIONAL_BEAD_COLORS, ADDITIONAL_BEADS, ATTACH_TO, BEADS, BRACELET_PARTS, braceletOptions, CATEGORIES, CHARM_FINDING_KEYS, FINDINGS_FIELDS, LEGACY_KEYS, TAGS, COLORS_PUBLIC, CREDIT_CRAFTERS, PHOTOGRAPHERS, SIZE_FIELDS, DATE_FORMATS, DATE_OR_INTERVAL_FORMATS, DEMO_DIR, FAMILIES_DIR, familyEntries, OLD_FAMILIES_DIR, ITEM_ID_RE, LOCATION_ORDER, MAKERS, MATERIAL_FIELDS, OUT_TYPES, THREADS, PARTIAL_DATE_RE, SLUG_RE,
   THUMB_EXTENSIONS, THUMBS_DIR, schemaFiles, thumbKey,
 } from './data-rules.mjs';
 
@@ -71,7 +71,7 @@ const CONFLICT_RE = /conflicted copy|конфликтующая копия/i;
 /** Служебные поля, которые на сайт не попадают никогда */
 // tags — пока не на сайт: выводить начнём вместе с каталогом (тогда — в content.config.ts и переводы)
 // items[].layers — тоже пока не на сайт: где показывать, ещё решаем
-const PRIVATE_FIELDS = ['$schema', 'slug', 'site', 'needsPhoto', 'items', 'locationNotes', 'remakeNote', 'privateNote', 'tags'];
+const PRIVATE_FIELDS = ['$schema', 'slug', 'site', 'needsPhoto', 'needsSizePhoto', 'items', 'locationNotes', 'remakeNote', 'privateNote', 'tags'];
 const OUT_FIELDS = ['type', 'date', 'paid', 'privateNote'];
 /** Обязательно у изделий с "site": true (credits — отдельно, в checkCredits) */
 const SITE_REQUIRED = [
@@ -211,6 +211,7 @@ async function collect(dataDir, errors, logger) {
     }
     if (typeof data.site !== 'boolean') errors.push(`${where}: "site" — true или false`);
     if (data.needsPhoto !== undefined && typeof data.needsPhoto !== 'boolean') errors.push(`${where}: "needsPhoto" — true или false`);
+    if (data.needsSizePhoto !== undefined && typeof data.needsSizePhoto !== 'boolean') errors.push(`${where}: "needsSizePhoto" — true или false`);
 
     if (data.privateNote !== undefined && typeof data.privateNote !== 'string') errors.push(`${where}: "privateNote" — строка текста`);
     if (data.description !== undefined && typeof data.description !== 'string') {
@@ -459,7 +460,7 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
     } else if (item.layers !== undefined && item.layers !== '') errors.push(`${at}: "layers" — только у брелков (charm), а это «${data.category}»`);
     if (!isPrice(item.price)) errors.push(`${at}: "price" — цена в донгах числом без кавычек, а сейчас ${JSON.stringify(item.price)}`);
     if ('createdAt' in item) errors.push(`${at}: поле "createdAt" теперь называется "craftedAt"`);
-    else if (!isPartialDate(item.craftedAt)) errors.push(`${at}: "craftedAt" — когда сплетена, в формате ${DATE_FORMATS}, а сейчас ${item.craftedAt === undefined ? 'пусто' : JSON.stringify(item.craftedAt)}`);
+    else if (!isDateOrInterval(item.craftedAt)) errors.push(`${at}: "craftedAt" — когда сплетена, в формате ${DATE_OR_INTERVAL_FORMATS}, а сейчас ${item.craftedAt === undefined ? 'пусто' : JSON.stringify(item.craftedAt)}`);
 
     // Исход — один объект out: { type, date, paid?, privateNote? }. Нет out — штука в наличии
     const out = item.out;
@@ -471,7 +472,7 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
         errors.push(`${at}: "out" — объект { "type", "date", "paid" }`);
       } else {
         if (!OUT_TYPES.includes(out.type)) errors.push(`${at}: "out.type" — одно из ${OUT_TYPES.join(', ')}, а сейчас ${JSON.stringify(out.type)}`);
-        if (!isPartialDate(out.date)) errors.push(`${at}: "out.date" — дата в формате ${DATE_FORMATS}, а сейчас ${JSON.stringify(out.date)}`);
+        if (!isDateOrInterval(out.date)) errors.push(`${at}: "out.date" — дата в формате ${DATE_OR_INTERVAL_FORMATS}, а сейчас ${JSON.stringify(out.date)}`);
         // paid — сколько реально получено, обязательно всегда: у продажи обычно равно price, у остальных исходов — 0
         if (!(Number.isInteger(out.paid) && out.paid >= 0)) {
           errors.push(`${at}: нужен "out.paid" — сколько реально получено, в донгах числом (0 для gift, lost, kept, guest-selfmade)`);
@@ -905,7 +906,7 @@ function toLocation(item, at, errors) {
     if (extra.length) fail(`лишние поля: ${extra.join(', ')} — можно ${CONSIGNMENT_FIELDS.join(', ')}`);
     if (!PARTNERS.includes(entry.location)) fail(`"location" — точка партнёра: ${PARTNERS.join(', ')}, а сейчас ${JSON.stringify(entry.location)}`);
     for (const key of ['from', 'to', 'documented']) {
-      if (key in entry && !isPartialDate(entry[key])) fail(`"${key}" — дата в формате ${DATE_FORMATS}, а сейчас ${JSON.stringify(entry[key])}`);
+      if (key in entry && !isDateOrInterval(entry[key])) fail(`"${key}" — дата в формате ${DATE_OR_INTERVAL_FORMATS}, а сейчас ${JSON.stringify(entry[key])}`);
     }
     // Когда отдали, бывает неизвестно: у закрытой передачи from можно пропустить, у открытой нужна хоть одна дата — для накладных
     if (!('to' in entry) && !('from' in entry) && !('documented' in entry)) fail('нужен "from" — когда передана (у штуки, которая там сейчас, — "from" или "documented")');
@@ -930,7 +931,7 @@ function toLocation(item, at, errors) {
       ['to', entry.to, 'out.date', i === list.length - 1 ? item.out?.date : undefined],
     ];
     for (const [aName, a, bName, b] of checks) {
-      if (aName && isPartialDate(a) && isPartialDate(b) && dateRange(a)[0] > dateRange(b)[1]) fail(`"${bName}" ${b} раньше, чем ${aName} ${a}`);
+      if (aName && isDateOrInterval(a) && isDateOrInterval(b) && dateRange(a)[0] > dateRange(b)[1]) fail(`"${bName}" ${b} раньше, чем ${aName} ${a}`);
     }
     if ('to' in entry) prevEnd = ['to прошлой передачи', entry.to];
   });
@@ -939,8 +940,12 @@ function toLocation(item, at, errors) {
   return last && !('to' in last) && PARTNERS.includes(last.location) ? last.location : 'atelier';
 }
 
-/** Неполная дата → [первый день, последний день] в виде ГГГГ-ММ-ДД, для сравнения строками */
+/** Неполная дата или интервал («a - b») → [первый день, последний день] в виде ГГГГ-ММ-ДД, для сравнения строками */
 function dateRange(value) {
+  if (value.includes(' - ')) {
+    const [start, end] = value.split(' - ');
+    return [dateRange(start)[0], dateRange(end)[1]];
+  }
   const [year, part, day] = value.split('-');
   const pad = (n) => String(n).padStart(2, '0');
   const lastDay = (m) => new Date(Date.UTC(+year, m, 0)).getUTCDate();
@@ -967,6 +972,15 @@ function isPartialDate(value) {
   if (!match[3]) return true;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+function isDateOrInterval(value) {
+  if (typeof value !== 'string') return false;
+  if (!value.includes(' - ')) return isPartialDate(value);
+  const parts = value.split(' - ');
+  if (parts.length !== 2) return false;
+  const [start, end] = parts;
+  return isPartialDate(start) && isPartialDate(end) && dateRange(start)[1] < dateRange(end)[0];
 }
 
 function isPrice(value) {

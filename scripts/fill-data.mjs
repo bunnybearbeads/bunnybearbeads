@@ -34,6 +34,8 @@ const PRODUCT = () => ({
   site: false,
   /** Нужны новые фото изделия; на сайт не попадает, пустым не вписывается */
   needsPhoto: '',
+  /** Нужно фото, по которому виден размер изделия; на сайт не попадает, пустым не вписывается */
+  needsSizePhoto: '',
   sort: '',
   title: '',
   slug: '',
@@ -260,7 +262,7 @@ function write(file, data) {
 }
 
 /** Поля изделия, которые нужны редко: пустыми не вписываются даже в новое изделие (locationNotes — тоже, см. fillLocationNotes) */
-const SKIP_IF_BLANK = ['needsPhoto', 'locationNotes', 'remakeNote'];
+const SKIP_IF_BLANK = ['needsPhoto', 'needsSizePhoto', 'locationNotes', 'remakeNote'];
 
 let changed = 0;
 
