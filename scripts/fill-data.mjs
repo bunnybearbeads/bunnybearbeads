@@ -52,6 +52,8 @@ const PRODUCT = () => ({
   remakeNote: { price: '', publicNote: text(), publicNoteImages: images(), privateNote: '' },
   /** Для себя, на сайт не попадает */
   privateNote: '',
+  /** id каноничной штуки: её размер, материалы, attachTo и layers — на сайте */
+  canonicalItem: '',
   items: [],
 });
 

@@ -70,8 +70,8 @@ const isRatio = (width, height, ratio) => width * ratio.height === height * rati
 const CONFLICT_RE = /conflicted copy|конфликтующая копия/i;
 /** Служебные поля, которые на сайт не попадают никогда */
 // tags — пока не на сайт: выводить начнём вместе с каталогом (тогда — в content.config.ts и переводы)
-// items[].layers — тоже пока не на сайт: где показывать, ещё решаем
-const PRIVATE_FIELDS = ['$schema', 'slug', 'site', 'needsPhoto', 'needsSizePhoto', 'items', 'locationNotes', 'remakeNote', 'privateNote', 'tags'];
+// canonicalItem — только выбор штуки: на сайт идут её размер, материалы, attachTo и layers (см. toSales)
+const PRIVATE_FIELDS = ['$schema', 'slug', 'site', 'needsPhoto', 'needsSizePhoto', 'canonicalItem', 'items', 'locationNotes', 'remakeNote', 'privateNote', 'tags'];
 const OUT_FIELDS = ['type', 'date', 'paid', 'privateNote'];
 /** Обязательно у изделий с "site": true (credits — отдельно, в checkCredits) */
 const SITE_REQUIRED = [
@@ -239,7 +239,7 @@ async function collect(dataDir, errors, logger) {
     }
     if ('layers' in data) errors.push(`${where}: "layers" — поле штуки (items), уберите из изделия (npm run fill-data перенесёт)`);
 
-    const { stock, price, remake, materials, size } = toSales(data, where, itemOwners, slug, errors, logger);
+    const { stock, price, remake, materials, size, attachTo, layers } = toSales(data, where, itemOwners, slug, errors, logger);
     if (data.site !== true) {
       hiddenSlugs.add(slug);
       continue;
@@ -249,9 +249,10 @@ async function collect(dataDir, errors, logger) {
     for (const [field, what] of SITE_REQUIRED) {
       if (data[field] === undefined) errors.push(`${where}: изделию на сайте нужен "${field}" — ${what} (или "site": false)`);
     }
-    // Размер и вес — у штуки, чьи размер и материалы на сайте (см. toSales)
-    if (!size) errors.push(`${where}: изделию на сайте нужен размер — "size" у штук (или "site": false)`);
-    else if (size.weight === undefined) errors.push(`${where}: изделию на сайте нужен вес — "size.weight" у штук, в граммах`);
+    // Размер и вес — у каноничной штуки (см. toSales). Штука не найдена — об этом уже сказано там
+    const hasCanonical = (data.items ?? []).some((item) => item.id && item.id === data.canonicalItem);
+    if (hasCanonical && !size) errors.push(`${where}: изделию на сайте нужен размер — "size" у каноничной штуки (или "site": false)`);
+    else if (size && size.weight === undefined) errors.push(`${where}: изделию на сайте нужен вес — "size.weight" у каноничной штуки, в граммах`);
 
     // Пути к файлам в JSON изделия — относительно папки изделия
     const checkPath = (rel, field) => {
@@ -308,6 +309,8 @@ async function collect(dataDir, errors, logger) {
     const publicData = Object.fromEntries(Object.entries(data).filter(([key]) => !PRIVATE_FIELDS.includes(key)));
     if (materials) publicData.materials = materials;
     if (size) publicData.size = size;
+    if (attachTo) publicData.attachTo = attachTo;
+    if (layers) publicData.layers = layers;
     if ('weight' in data) errors.push(`${where}: "weight" теперь внутри "size" у штук: { …, "weight": 4.5 }`);
     publicData.gallery = (data.gallery ?? []).map((item, i) => mapMedia(item, `gallery[${i}]`, { ratio: PHOTO_RATIO }));
     // thumb — из _thumbs по имени папки. На сайте копия называется по slug: имя файла может быть служебным
@@ -349,6 +352,7 @@ async function collect(dataDir, errors, logger) {
     if (!raw) continue;
     checkRenamedNotes(raw, `${FAMILIES_DIR}/${file}`, errors);
     const data = withoutEmpty(raw, `${FAMILIES_DIR}/${file}`, errors) ?? {};
+    if (typeof data.title !== 'object') errors.push(`${FAMILIES_DIR}/${file}, title: нужны переводы — { "en": "…", "ru": "…", "vi": "…" }`);
     for (const [i, member] of (data.members ?? []).entries()) {
       const where = `${FAMILIES_DIR}/${file}, members[${i}]`;
       // "site": false — изделие просто не показывается в семействе; с ошибками — о них уже сказано выше
@@ -428,12 +432,8 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
   if (items.length === 0) errors.push(`${where}: в "items" нужна хотя бы одна штука (ушедшие не удаляются, у них out)`);
 
   const available = new Map(); // точка → цены штук в наличии (должны совпадать)
-  // Материалы — у каждой штуки свои (HTML; в JSON массивом строк, склеиваются в одну строку)
-  let lastMaterials;
-  let lastAvailableMaterials;
-  // Размер — так же: у каждой штуки свой, на сайте — один (той же штуки, что и материалы)
-  let lastSize;
-  let lastAvailable; // { size, id }
+  // id → { materials, size, attachTo, layers }: у каждой штуки свои, на сайт идут от каноничной
+  const parsed = new Map();
   const availableSizes = []; // { size, id, location } — штуки в наличии
 
   items.forEach((item, index) => {
@@ -488,19 +488,14 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
     // Материалы обязательны у штук в наличии; у ушедших (out) их может не быть совсем — старые штуки, состав не помню
     if (!('materials' in item) && out === undefined) errors.push(`${at}: у штуки в наличии нужны "materials" (у ушедших с "out" можно без них)`);
     const materials = 'materials' in item ? toMaterials(item.materials, at, errors, data.category) : undefined;
-    if (materials) lastMaterials = materials;
     const size = toSize(item.size, at, errors, data.category);
-    if (size) lastSize = size;
+    parsed.set(item.id, { materials, size, attachTo: item.attachTo, layers: item.layers });
 
     // Где лежит — считается из консигнаций: открытая передача — у партнёра, иначе в мастерской
     const location = toLocation(item, at, errors);
     if (location === undefined) return;
     if (out !== undefined) return;
-    if (materials) lastAvailableMaterials = materials;
-    if (size) {
-      lastAvailable = { size, id: item.id };
-      availableSizes.push({ size, id: item.id, location });
-    }
+    if (size) availableSizes.push({ size, id: item.id, location });
     if (!available.has(location)) available.set(location, []);
     available.get(location).push(item.price);
   });
@@ -556,20 +551,28 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
   // Цена в шапке, каталоге и на плашке семейства: штуки в наличии → ремейк
   const price = availablePrices[0] ?? remakePrice;
 
-  // Материалы на сайте — одни: последней штуки в наличии (по порядку в items), а если в наличии ничего нет —
-  // последней штуки в списке, у которой они заполнены: ремейк делается как она. Как показывать разные — TODO.md
-  const materials = lastAvailableMaterials ?? lastMaterials;
+  // Размер, материалы, attachTo и layers на сайте — каноничной штуки (canonicalItem), даже если она продана,
+  // а в наличии другие: до неё могли быть пробы, после — заказы в своих цветах. Владелец выбирает её сам
+  const canonicalId = data.canonicalItem;
+  const canonical = parsed.get(canonicalId);
+  if (canonicalId === undefined) {
+    errors.push(`${where}: нужен "canonicalItem" — id штуки, чьи размер и материалы показывать на сайте`);
+  } else if (!canonical) {
+    errors.push(`${where}: "canonicalItem": ${JSON.stringify(canonicalId)} — такой штуки в "items" нет, есть: ${[...parsed.keys()].join(', ')}`);
+  } else if (data.site === true && !canonical.materials) {
+    errors.push(`${where}: у каноничной штуки ${canonicalId} нужны "materials" — они показываются на сайте`);
+  }
+  const { materials, size, attachTo, layers } = canonical ?? {};
 
-  // Размер на сайте — как материалы: последней штуки в наличии, иначе последней с размером (по ней ремейк).
-  // Размер для браслетов и колец критичен: если штука в наличии другого размера (вес не в счёт — у ручной
-  // работы он всегда чуть разный), у её точки обязателен комментарий для посетителей (locationNotes)
-  const size = lastAvailable?.size ?? lastSize;
-  if (lastAvailable) {
+  // Размер для браслетов и колец критичен: если штука в наличии не такого размера, как каноничная (вес не в счёт —
+  // у ручной работы он всегда чуть разный), у её точки обязателен комментарий для посетителей (locationNotes).
+  // Про другие цвета сборка не напоминает: такой комментарий владелец пишет сам
+  if (size) {
     const key = ({ weight, ...rest }) => JSON.stringify(rest);
     for (const other of availableSizes) {
-      if (key(other.size) === key(lastAvailable.size)) continue;
+      if (key(other.size) === key(size)) continue;
       if (!data.locationNotes?.[other.location]?.publicNote) {
-        errors.push(`${where}: размер штуки ${other.id} (${other.location}) не такой, как на сайте (у ${lastAvailable.id}) — опишите отличие в "locationNotes.${other.location}.publicNote"`);
+        errors.push(`${where}: размер штуки ${other.id} (${other.location}) не такой, как на сайте (у ${canonicalId}) — опишите отличие в "locationNotes.${other.location}.publicNote"`);
       }
     }
   }
@@ -579,6 +582,8 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
     price,
     materials,
     size,
+    attachTo,
+    layers,
     ...(!inAtelier
       ? {
           remake: {
@@ -640,6 +645,8 @@ function checkTags(tags, where, errors) {
       if (!(tag in known)) errors.push(`${where}: tags.${group}: ${JSON.stringify(tag)} — одна из: ${Object.keys(known).join(', ')}. Новая — в TAGS (scripts/data-rules.mjs)`);
       else if (list.indexOf(tag) !== i) errors.push(`${where}: tags.${group}: «${tag}» записана дважды`);
     });
+    // any — «и без повода тоже»: только рядом с конкретной меткой; один any — это пустой список
+    if (list.length === 1 && list[0] === 'any') errors.push(`${where}: tags.${group}: "any" — только вместе с другой меткой (["any", "${Object.keys(known).find((k) => k !== 'any')}"]); подходит всегда — оставьте []`);
   }
 }
 
@@ -812,9 +819,19 @@ function toMaterials(materials, at, errors, category) {
     : undefined;
 }
 
+const LANGS = ['en', 'ru', 'vi'];
+const PUBLIC_NOTE_RE = /(^|\.)publicNote$/;
+/** Поля с переводами по имени: ошибка найдётся, даже если неверны все три языка. title — у семейств, alt — подпись к фото */
+const TRANSLATED_FIELD_RE = /(^|\.)(publicNote|title|alt)$/;
+/** Объект с переводами: известное поле или любой объект с ключом-языком. description — одна строка, проверяется отдельно */
+const isTranslation = (field, keys) =>
+  field !== 'description' && (TRANSLATED_FIELD_RE.test(field) || keys.some((key) => LANGS.includes(key)));
+
 /**
  * Убирает пустые значения: "", пустые массивы и объекты, массивы из пустых строк,
  * переводы { en: "", ru: "", vi: "" }. Наполовину заполненный перевод — ошибка: забыли язык.
+ * Опечатка в языке (vn вместо vi) — тоже ошибка: иначе её заметила бы только схема Astro, а в dev она
+ * лишь пишет в лог и молча оставляет на сайте прошлые данные.
  */
 /**
  * credits — кто сделал: crafter (кто сплёл) и designer (автор схемы) обязательны, остальное — по желанию и любое
@@ -852,6 +869,10 @@ function checkCredits(credits, where, errors, required = true) {
 
 function withoutEmpty(value, where, errors, field = '') {
   if (value === '' || value === null) return undefined;
+  if (PUBLIC_NOTE_RE.test(field) && (typeof value !== 'object' || Array.isArray(value))) {
+    errors.push(`${where}, ${field}: нужны переводы — { "en": "…", "ru": "…", "vi": "…" }`);
+    return undefined;
+  }
   if (Array.isArray(value)) {
     const list = value.map((v, i) => withoutEmpty(v, where, errors, `${field}[${i}]`)).filter((v) => v !== undefined);
     // Бисер с неизвестными цветами — "Toho Aiko": [] — значимая запись, а не пустое поле
@@ -860,13 +881,15 @@ function withoutEmpty(value, where, errors, field = '') {
   }
   if (typeof value === 'object') {
     const keys = Object.keys(value);
-    const isText = keys.length === 3 && ['en', 'ru', 'vi'].every((lang) => typeof value[lang] === 'string');
-    if (isText) {
-      const filled = keys.filter((lang) => value[lang].trim() !== '');
-      if (filled.length === 0) return undefined;
-      if (filled.length < 3) {
-        errors.push(`${where}, ${field}: не хватает перевода: ${keys.filter((l) => !filled.includes(l)).join(', ')}`);
-      }
+    if (keys.length && isTranslation(field, keys)) {
+      const unknown = keys.filter((key) => !LANGS.includes(key));
+      const notText = LANGS.filter((lang) => value[lang] != null && typeof value[lang] !== 'string');
+      const missing = LANGS.filter((lang) => value[lang] == null || (typeof value[lang] === 'string' && value[lang].trim() === ''));
+      if (unknown.length) errors.push(`${where}, ${field}: неизвестный язык ${unknown.map((key) => `«${key}»`).join(', ')} — нужны ${LANGS.join(', ')}`);
+      if (notText.length) errors.push(`${where}, ${field}: перевод — строка текста: ${notText.join(', ')}`);
+      // Все три пустые — поле из шаблона, его просто нет. С опечаткой в языке про нехватку не повторяем
+      if (missing.length === LANGS.length && !unknown.length) return undefined;
+      if (missing.length && !unknown.length) errors.push(`${where}, ${field}: не хватает перевода: ${missing.join(', ')}`);
       return value;
     }
     const entries = keys

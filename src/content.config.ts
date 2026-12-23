@@ -49,8 +49,8 @@ const stockSchema = z.object({
 const products = defineCollection({
   loader: glob({ pattern: '**/*.json', base: './src/content/products' }),
   schema: z.object({
-    /** Место в каталоге (sort в базе): меньше — выше */
-    sort: z.number().default(99),
+    /** Место в каталоге (sort в базе): меньше — выше. Без него — после семейств, по категориям (src/utils/products.ts) */
+    sort: z.number().optional(),
     /** Название — всегда по-английски, не переводится */
     title: z.string(),
     /** Описание — по-английски, как и title: переводов пока нет */
@@ -83,7 +83,7 @@ const products = defineCollection({
       sizeTo: z.number().optional(),
     }).optional(),
     /**
-     * Материалы последней штуки в наличии, иначе последней штуки в списке. В базе — у штук.
+     * Материалы каноничной штуки (canonicalItem в базе), как и size, attachTo, layers. В базе — у штук.
      * HTML собирает src/utils/materials.ts
      */
     materials: z
@@ -116,6 +116,9 @@ const products = defineCollection({
         }).optional(),
       })
       .optional(),
+    /** Только у брелков: на что сделана каноничная штука (keys, phone…) и сколько в ней слоёв. Пока нигде не выводятся */
+    attachTo: z.string().optional(),
+    layers: z.number().optional(),
     /** Кто сделал: автор схемы и кто сплёл обязательны, остальные роли — любые (photo…). Просто имена, без HTML */
     credits: z.object({
       crafter: z.string(),

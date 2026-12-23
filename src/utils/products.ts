@@ -43,17 +43,50 @@ export function formatPriceShort(price: number): string {
   return `${Number((price / 1000).toFixed(1))}k`;
 }
 
+/** Порядок категорий в каталоге для изделий без sort и без семейства */
+const CATEGORY_ORDER: ProductData['category'][] = ['bracelet', 'charm', 'ring', 'earrings', 'pen-wrap'];
+
+const byTitle = (a: ProductEntry, b: ProductEntry) =>
+  a.data.title.localeCompare(b.data.title, 'en', { sensitivity: 'base' });
+
 /**
- * Все товары: по order (без него — 99, в конец), при равном order — по названию.
- * Порядок загрузки коллекции не гарантирован, поэтому без второго ключа товары могли бы переезжать
+ * Все товары в порядке каталога:
+ * 1. с явным sort — по sort, при равном — по названию;
+ * 2. из семейств — семейства по названию, внутри в порядке семейства;
+ * 3. остальные — по категориям (CATEGORY_ORDER), внутри по названию.
+ * Фильтр каталога только прячет карточки, так что в разделе порядок тот же.
+ * Порядок загрузки коллекции не гарантирован, поэтому везде есть последний ключ — название
  */
 export async function getProducts(): Promise<ProductEntry[]> {
   const products = await getCollection('products');
-  return [...products].sort(
-    (a, b) =>
-      (a.data.sort ?? 99) - (b.data.sort ?? 99) ||
-      a.data.title.localeCompare(b.data.title, 'en', { sensitivity: 'base' }),
+  const families = (await getCollection('families')).sort((a, b) =>
+    a.data.title.en.localeCompare(b.data.title.en, 'en', { sensitivity: 'base' }),
   );
+
+  const sorted = products
+    .filter((p) => p.data.sort !== undefined)
+    .sort((a, b) => a.data.sort! - b.data.sort! || byTitle(a, b));
+  const placed = new Set(sorted.map((p) => p.id));
+
+  const inFamilies: ProductEntry[] = [];
+  const byId = new Map(products.map((p) => [p.id, p]));
+  for (const family of families) {
+    for (const { product } of family.data.members) {
+      const entry = byId.get(product.id);
+      if (!entry || placed.has(entry.id)) continue;
+      inFamilies.push(entry);
+      placed.add(entry.id);
+    }
+  }
+
+  const rest = products
+    .filter((p) => !placed.has(p.id))
+    .sort(
+      (a, b) =>
+        CATEGORY_ORDER.indexOf(a.data.category) - CATEGORY_ORDER.indexOf(b.data.category) || byTitle(a, b),
+    );
+
+  return [...sorted, ...inFamilies, ...rest];
 }
 
 export interface FamilyMember {
