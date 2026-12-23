@@ -81,6 +81,8 @@ const ITEM = () => ({
    * findings у браслета, fastener у брелка, earWires у серёг (дописывает fillFindings)
    */
   materials: { colorsPublic: '', beads: {}, additionalBeads: {}, threads: {} },
+  /** Неудачная штука: цена со скидкой и что не так; пустым не вписывается */
+  flawed: { price: '', privateNote: '' },
   out: { type: '', date: '', paid: '', privateNote: '' },
 });
 
@@ -329,6 +331,7 @@ function fillBase(dataDir) {
       filled.size = fillSize(filled.size, result.category);
       // Нет out — штука в наличии: пустой шаблон не вписываем
       if (isBlank(filled.out)) delete filled.out;
+      if (isBlank(filled.flawed)) delete filled.flawed;
       if (result.category !== 'charm' && filled.attachTo === '') delete filled.attachTo;
       filled.materials = fillFindings(filled.materials, result.category);
       return filled;

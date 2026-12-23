@@ -645,6 +645,15 @@ function baseProductSchema() {
               additionalProperties: false,
             },
           },
+          flawed: {
+            type: 'object',
+            description: 'Неудачная штука: распускать жалко, на обычную продажу не годится. Есть поле — помечена. На сайт не попадает и наличием не считается, партнёрам не отдаём. "price" штуки остаётся полной',
+            properties: {
+              price: price('Цена со скидкой, в донгах, число без кавычек: 20000. Пусто — не продаём'),
+              privateNote: { type: 'string', description: 'Для себя: что не так. На сайт не попадает' },
+            },
+            additionalProperties: false,
+          },
           out: {
             type: 'object',
             description: 'Исход: штука ушла. Нет out — штука в наличии',

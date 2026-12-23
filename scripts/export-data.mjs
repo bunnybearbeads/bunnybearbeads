@@ -73,6 +73,7 @@ const CONFLICT_RE = /conflicted copy|конфликтующая копия/i;
 // canonicalItem — только выбор штуки: на сайт идут её размер, материалы, attachTo и layers (см. toSales)
 const PRIVATE_FIELDS = ['$schema', 'slug', 'site', 'needsPhoto', 'needsSizePhoto', 'canonicalItem', 'items', 'locationNotes', 'remakeNote', 'privateNote', 'tags'];
 const OUT_FIELDS = ['type', 'date', 'paid', 'privateNote'];
+const FLAWED_FIELDS = ['price', 'privateNote'];
 /** Обязательно у изделий с "site": true (credits — отдельно, в checkCredits) */
 const SITE_REQUIRED = [
   ['description', 'описание'],
@@ -485,8 +486,20 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
       }
     }
 
-    // Материалы обязательны у штук в наличии; у ушедших (out) их может не быть совсем — старые штуки, состав не помню
-    if (!('materials' in item) && out === undefined) errors.push(`${at}: у штуки в наличии нужны "materials" (у ушедших с "out" можно без них)`);
+    // Неудачная штука — flawed: { price?, privateNote? }. Лежит у нас, но на сайте наличием не считается
+    const { flawed } = item;
+    if (flawed !== undefined) {
+      if (typeof flawed !== 'object' || flawed === null || Array.isArray(flawed)) {
+        errors.push(`${at}: "flawed" — объект { "price", "privateNote" }`);
+      } else {
+        if (flawed.price !== undefined && !isPrice(flawed.price)) errors.push(`${at}: "flawed.price" — цена со скидкой в донгах числом без кавычек, а сейчас ${JSON.stringify(flawed.price)}`);
+        const extra = Object.keys(flawed).filter((key) => !FLAWED_FIELDS.includes(key));
+        if (extra.length) errors.push(`${at}: лишние поля в "flawed": ${extra.join(', ')}`);
+      }
+    }
+
+    // Материалы обязательны у штук в наличии; у ушедших (out) и неудачных (flawed) их может не быть совсем — состав не помню
+    if (!('materials' in item) && out === undefined && flawed === undefined) errors.push(`${at}: у штуки в наличии нужны "materials" (у ушедших с "out" можно без них)`);
     const materials = 'materials' in item ? toMaterials(item.materials, at, errors, data.category) : undefined;
     const size = toSize(item.size, at, errors, data.category);
     parsed.set(item.id, { materials, size, attachTo: item.attachTo, layers: item.layers });
@@ -495,6 +508,10 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
     const location = toLocation(item, at, errors);
     if (location === undefined) return;
     if (out !== undefined) return;
+    if (flawed !== undefined) {
+      if (location !== 'atelier') errors.push(`${at}: неудачная штука ("flawed") числится у партнёра (${location}) — закройте передачу ("to") или уберите "flawed"`);
+      return;
+    }
     if (size) availableSizes.push({ size, id: item.id, location });
     if (!available.has(location)) available.set(location, []);
     available.get(location).push(item.price);
