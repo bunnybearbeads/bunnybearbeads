@@ -21,41 +21,43 @@ const { html, images, currentLang } = Astro.props;
 const t = useTranslations(currentLang);
 ---
 
-{html && <p class="option__description" set:html={html} />}
-{images.length > 0 && (
-  <div class="option__gallery" data-option-photos>
-    {images.map(({ media, alt }) => (
-      media.type === 'video' ? (
-        <a
-          href={media.src}
-          data-pswp-video={media.src}
-          data-pswp-poster={videoPoster(media)}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="option__photo"
-          data-option-photo
-          title={t('gallery.play')}
-        >
-          <img src={videoPoster(media)} alt={alt} class="option__image" loading="lazy" />
-          <span class="option__play" aria-hidden="true">
-            <Icon name="play_arrow" />
-          </span>
-        </a>
-      ) : (
-        <a
-          href={photoLarge(media).src}
-          data-pswp-src={photoLarge(media).src}
-          data-pswp-width={photoLarge(media).width}
-          data-pswp-height={photoLarge(media).height}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="option__photo"
-          data-option-photo
-          title={t('catalog.modal.photo_zoom_hint')}
-        >
-          <Photo photo={media} size="small" alt={alt} class="option__image" loading="lazy" />
-        </a>
-      )
-    ))}
-  </div>
-)}
+<div class="option__comment">
+  {html && <p class="option__description" set:html={html} />}
+  {images.length > 0 && (
+    <div class="option__gallery" data-option-photos>
+      {images.map(({ media, alt }) => (
+        media.type === 'video' ? (
+          <a
+            href={media.src}
+            data-pswp-video={media.src}
+            data-pswp-poster={videoPoster(media)}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="option__photo"
+            data-option-photo
+            title={t('gallery.play')}
+          >
+            <img src={videoPoster(media)} alt={alt} class="option__image" loading="lazy" />
+            <span class="option__play" aria-hidden="true">
+              <Icon name="play_arrow" />
+            </span>
+          </a>
+        ) : (
+          <a
+            href={photoLarge(media).src}
+            data-pswp-src={photoLarge(media).src}
+            data-pswp-width={photoLarge(media).width}
+            data-pswp-height={photoLarge(media).height}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="option__photo"
+            data-option-photo
+            title={t('catalog.modal.photo_zoom_hint')}
+          >
+            <Photo photo={media} size="small" alt={alt} class="option__image" loading="lazy" />
+          </a>
+        )
+      ))}
+    </div>
+  )}
+</div>

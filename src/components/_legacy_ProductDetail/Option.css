@@ -149,73 +149,85 @@
             display: flex;
             margin-top: 10px;
             flex-direction: column;
-            gap: 10px;
+            gap: 14px;
         }
-            .option__description {
-                margin: 0;
-                overflow-wrap: break-word;
-                font-size: var(--body-font-size-smallest);
-                line-height: var(--body-line-height-smallest);
-                color: var(--color-text-main);
-            }
-
-            .option__gallery {
+            /* Один комментарий: текст и фото */
+            .option__comment {
                 display: flex;
-                flex-wrap: wrap;
-                gap: 8px;
+                flex-direction: column;
+                gap: 10px;
             }
-                .option__photo {
-                    position: relative;
-                    display: block;
-                    width: 72px;
-                    aspect-ratio: 3 / 4; /* как фото изделия — кадр не обрезается */
-                    border-radius: var(--radius-sm);
-                    background-color: var(--image-fallback);
-                    overflow: hidden;
-                    cursor: pointer;
-                    translate: 0;
-                    transition: border-color var(--transition-long-hover),
-                                box-shadow var(--transition-long-hover),
-                                translate var(--transition-hover);
+
+            /* Разделитель, когда комментариев два: к штукам и к ремейку */
+            .option__comment:not(:first-child) {
+                padding-top: 14px;
+                border-top: 1px solid rgb(61 46 36 / 11%);
+            }
+                .option__description {
+                    margin: 0;
+                    overflow-wrap: break-word;
+                    font-size: var(--body-font-size-smallest);
+                    line-height: var(--body-line-height-smallest);
+                    color: var(--color-text-main);
                 }
 
-                .option__photo:hover {
-                    box-shadow: 0 4px 10px rgb(44 36 32 / 16%);
+                .option__gallery {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 8px;
                 }
-
-                .option__photo:focus-visible {
-                    outline: 2px solid var(--color-brand-dark);
-                    outline-offset: 2px;
-                }
-
-                .option__photo:active {
-                    translate: 0 1px;
-                }
-                    .option__image {
+                    .option__photo {
+                        position: relative;
                         display: block;
-                        width: 100%;
-                        height: 100%;
-                        object-fit: cover;
+                        width: 72px;
+                        aspect-ratio: 3 / 4; /* как фото изделия — кадр не обрезается */
+                        border-radius: var(--radius-sm);
+                        background-color: var(--image-fallback);
+                        overflow: hidden;
+                        cursor: pointer;
+                        translate: 0;
+                        transition: border-color var(--transition-long-hover),
+                                    box-shadow var(--transition-long-hover),
+                                    translate var(--transition-hover);
                     }
 
-                    /* Значок ▶ на превью видео — как в галерее изделия (.gallery__thumb-play) */
-                    .option__play {
-                        position: absolute;
-                        bottom: 6px;
-                        right: 6px;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        width: 22px;
-                        height: 22px;
-                        border-radius: 50%;
-                        background-color: rgb(44 40 37 / 65%);
-                        color: #ffffff;
-                        font-size: 14px;
-                        line-height: 14px;
-                        pointer-events: none;
-                        backdrop-filter: blur(2px);
+                    .option__photo:hover {
+                        box-shadow: 0 4px 10px rgb(44 36 32 / 16%);
                     }
+
+                    .option__photo:focus-visible {
+                        outline: 2px solid var(--color-brand-dark);
+                        outline-offset: 2px;
+                    }
+
+                    .option__photo:active {
+                        translate: 0 1px;
+                    }
+                        .option__image {
+                            display: block;
+                            width: 100%;
+                            height: 100%;
+                            object-fit: cover;
+                        }
+
+                        /* Значок ▶ на превью видео — как в галерее изделия (.gallery__thumb-play) */
+                        .option__play {
+                            position: absolute;
+                            bottom: 6px;
+                            right: 6px;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            width: 22px;
+                            height: 22px;
+                            border-radius: 50%;
+                            background-color: rgb(44 40 37 / 65%);
+                            color: #ffffff;
+                            font-size: 14px;
+                            line-height: 14px;
+                            pointer-events: none;
+                            backdrop-filter: blur(2px);
+                        }
 
     .option__fulfillment {
         background-color: rgb(250 247 242 / 78%);
@@ -320,28 +332,36 @@
 
             .option__details {
                 margin-top: 12px;
-                gap: 12px;
+                gap: 18px;
             }
-                .option__description {
-
+                .option__comment {
+                    gap: 12px;
                 }
 
-                .option__gallery {
-                    gap: 10px;
+                .option__comment:not(:first-child) {
+                    padding-top: 18px;
                 }
-                    .option__photo {
-                        width: 84px;
+
+                    .option__description {
+
                     }
-                        .option__image {
 
+                    .option__gallery {
+                        gap: 10px;
+                    }
+                        .option__photo {
+                            width: 84px;
                         }
+                            .option__image {
 
-                        .option__play {
-                            width: 26px;
-                            height: 26px;
-                            font-size: 16px;
-                            line-height: 16px;
-                        }
+                            }
+
+                            .option__play {
+                                width: 26px;
+                                height: 26px;
+                                font-size: 16px;
+                                line-height: 16px;
+                            }
 
         .option__fulfillment {
 

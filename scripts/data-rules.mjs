@@ -170,6 +170,7 @@ export const BEAD_TYPES = {
   'Toho Round 11/0': { short: 'Toho Round' },
   'Toho Round 15/0': { short: 'Toho Round 15/0' },
   'Toho Round 8/0': { short: 'Toho Round 8/0' },
+  'Preciosa Round 11/0': { short: 'Preciosa Round' },
 };
 /** Бисер по ключу данных */
 export const BEADS = keyed(BEAD_TYPES);
@@ -608,7 +609,7 @@ function baseProductSchema() {
       },
       remakeNote: {
         type: 'object',
-        description: 'Ремейк — только когда в мастерской нет ни одной штуки',
+        description: 'Ремейк: цена и комментарий. Комментарий выводится всегда, даже когда в мастерской есть штуки',
         properties: {
           price: price('Цена ремейка в донгах, число без кавычек'),
           publicNote: text('Комментарий к ремейку для посетителей, один абзац'),

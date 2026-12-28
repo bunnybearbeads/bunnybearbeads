@@ -520,13 +520,10 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
   // Ремейк — когда в Далате штук нет: все заказы и доставка — из Далата, партнёры ничего не отправляют,
   // поэтому ремейк есть всегда, даже если штуки лежат у партнёров. Материалы считаем всегда доступными;
   // если что-то не так — пишем в remakeNote.publicNote, остальное решается в мессенджере.
-  // Поле remakeNote необязательно (своя цена, комментарий), но пока штука в Далате есть, его быть не должно
+  // Поле remakeNote необязательно (своя цена, комментарий). Комментарий выводится всегда, даже когда штуки в Далате есть
   const inAtelier = available.has('atelier');
   if ('remake' in data) errors.push(`${where}: "remake" теперь называется "remakeNote"`);
   if ('order' in data) errors.push(`${where}: "order" теперь называется "sort" (npm run fill-data переименует)`);
-  if (inAtelier && 'remakeNote' in data) {
-    errors.push(`${where}: "remakeNote" — только когда в мастерской нет штук; пока штука там есть, очистите`);
-  }
   const remake = data.remakeNote ?? {};
   const extra = Object.keys(remake).filter((key) => !REMAKE_FIELDS.includes(key));
   if (extra.length) errors.push(`${where}: лишние поля в "remakeNote": ${extra.join(', ')}`);
@@ -549,6 +546,7 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
     errors.push(`${where}: в наличии ничего нет — укажите "remakeNote.price"`);
   }
   const remakePrice = availablePrices[0] ?? remake.price;
+  const hasRemakeNote = Boolean(remake.publicNote || remake.publicNoteImages?.length);
 
   const locationNotes = data.locationNotes ?? {};
   for (const locationId of Object.keys(locationNotes)) {
@@ -601,7 +599,7 @@ function toSales(data, where, itemOwners, slug, errors, logger) {
     size,
     attachTo,
     layers,
-    ...(!inAtelier
+    ...(!inAtelier || hasRemakeNote
       ? {
           remake: {
             price: remakePrice,

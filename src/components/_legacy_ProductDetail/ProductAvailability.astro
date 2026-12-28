@@ -77,7 +77,8 @@ function noteAt(locationId: LocationId): NoteData | undefined {
 const studioQty = getLocationQty(stock, 'atelier');
 const isDalatInStock = studioQty > 0;
 const studioStockBadge = formatStudioStockQty(studioQty || 1, currentLang);
-const studioNote = isDalatInStock ? noteAt('atelier') : remakeNote();
+// Комментарий к ремейку выводится всегда; если есть и комментарий к штукам в мастерской — после него
+const studioNotes = [noteAt('atelier'), remakeNote()].filter((note) => note !== undefined);
 
 /** Комментарий к ремейку: как и к точке — текст и фото */
 function remakeNote(): NoteData | undefined {
@@ -153,9 +154,11 @@ const remakeText = {
           </button>
         )}
 
-        {studioNote && (
+        {studioNotes.length > 0 && (
           <div class="option__details">
-            <StockNote html={studioNote.html} images={studioNote.images} currentLang={currentLang} />
+            {studioNotes.map((note) => (
+              <StockNote html={note.html} images={note.images} currentLang={currentLang} />
+            ))}
           </div>
         )}
       </div>
