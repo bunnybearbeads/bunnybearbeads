@@ -8,6 +8,7 @@
  *   «<b>6mm Miyuki Bugles #401</b> & <b>Miyuki Rocailles 11/0 #194</b> – …». Хотя бы у одного несколько —
  *   «<b>Miyuki Delica</b> & <b>Toho Aiko</b> – …<br>Delica colors: 2113 · Aiko colors: 41, 42»;
  *   с Toho Aiko приписка у пары премиальная;
+ * - приписка — по стране: японский, чешский (Preciosa) или «Japanese and Czech» у смешанной пары;
  * - три и больше — каждый отдельным пунктом.
  * Названия бисера не переводятся, приписки — из ui.ts.
  * Жирное — <b class="nobr"> (название не переносится), вокруг тире приписки — неразрывные пробелы (DASH), после «&» — тоже; между «from»/«от»/«của» и брендом — тоже (ui.ts).
@@ -32,6 +33,8 @@ export interface Bead {
   /** Подпись цветов в паре: «Delica colors» */
   short: string;
   premium: boolean;
+  /** Чешский (Preciosa), остальной — японский */
+  czech: boolean;
   colors: string[];
 }
 
@@ -105,8 +108,12 @@ const colorList = (colors: string[], escape = true) =>
 /** Название с кодом, если цвет один */
 const beadTitle = (bead: Bead) => (bead.colors.length === 1 ? `${bead.name} ${bead.colors[0]}` : bead.name);
 
-const beadsNote = (beads: Bead[], t: T) =>
-  t(beads.some((bead) => bead.premium) ? 'materials.beads_note_premium' : 'materials.beads_note');
+/** Приписка: с Toho Aiko — премиальная, иначе по стране бисера */
+function beadsNote(beads: Bead[], t: T): string {
+  if (beads.some((bead) => bead.premium)) return t('materials.beads_note_premium');
+  if (beads.every((bead) => bead.czech)) return t('materials.beads_note_czech');
+  return t(beads.some((bead) => bead.czech) ? 'materials.beads_note_japanese_czech' : 'materials.beads_note');
+}
 
 function singleBead(bead: Bead, t: T): string {
   const colors = bead.colors.length > 1 ? `<br>${t('materials.colors')} ${colorList(bead.colors)}` : '';

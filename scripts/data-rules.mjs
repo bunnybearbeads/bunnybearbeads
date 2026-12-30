@@ -139,6 +139,7 @@ export const TAGS = {
     fruits: 'фрукты, ягоды, авокадо — всё, что ботанически плод',
     sweets: 'сладости',
     bread: 'хлеб, выпечка',
+    drinks: 'напитки',
   },
 };
 /** Группа меток → подпись в подсказке редактора */
@@ -152,7 +153,8 @@ export const OUT_TYPES = ['sold', 'gift', 'lost', 'kept', 'guest-selfmade'];
  * Типы бисера для `items[].materials.beads`: ключ — название, как пишется на сайте (не переводится).
  * Delica 11/0 и 10/0 — разные типы. short — подпись цветов, когда бисера два («Delica colors: …»);
  * pairName — название в паре, если у бисера несколько цветов (по умолчанию — ключ); premium — Toho Aiko:
- * у него и у пары с ним приписка «the world’s best seed beads», у остальных — «high-quality Japanese seed beads».
+ * у него и у пары с ним приписка «the world’s best seed beads», у остальных — «high-quality Japanese seed beads»;
+ * czech — чешский бисер: приписка «… Czech …», в паре с японским — «… Japanese and Czech …».
  * Новый бисер — дописать сюда и запустить `npm run fill-data` (подсказки в редакторе)
  */
 export const BEAD_TYPES = {
@@ -170,7 +172,7 @@ export const BEAD_TYPES = {
   'Toho Round 11/0': { short: 'Toho Round' },
   'Toho Round 15/0': { short: 'Toho Round 15/0' },
   'Toho Round 8/0': { short: 'Toho Round 8/0' },
-  'Preciosa Round 11/0': { short: 'Preciosa Round' },
+  'Preciosa Round 11/0': { short: 'Preciosa Round', czech: true },
 };
 /** Бисер по ключу данных */
 export const BEADS = keyed(BEAD_TYPES);

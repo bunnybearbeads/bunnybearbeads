@@ -733,7 +733,7 @@ function toColorCodes(rawColors, field, errors) {
 }
 
 /**
- * materials штуки → для сайта: { beads: [{ name, pairName, short, premium, colors }],
+ * materials штуки → для сайта: { beads: [{ name, pairName, short, premium, czech, colors }],
  *   additionalBeads: [{ id, branded, rank, colors }], threads: [{ name, id, colors }],
  *   findings: { charm } | { text } | { bracelet: [{ part, brand, metal }] } }.
  * HTML собирает сайт (src/utils/materials.ts) — с переводом приписок. Пусто — undefined
@@ -765,7 +765,7 @@ function toMaterials(materials, at, errors, category) {
         continue;
       }
       const colors = toColorCodes(rawColors, field, errors);
-      beads.push({ name: type.name, pairName: type.pairName ?? type.name, short: type.short, premium: Boolean(type.premium), colors });
+      beads.push({ name: type.name, pairName: type.pairName ?? type.name, short: type.short, premium: Boolean(type.premium), czech: Boolean(type.czech), colors });
     }
   }
 

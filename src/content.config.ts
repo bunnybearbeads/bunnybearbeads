@@ -93,6 +93,7 @@ const products = defineCollection({
           pairName: z.string(),
           short: z.string(),
           premium: z.boolean(),
+          czech: z.boolean().default(false),
           colors: z.array(z.string()),
         })).default([]),
         /** Цвета бисера: no — секрет автора схемы (сборка их уже вырезала), replaced — свой микс вместо секретного */

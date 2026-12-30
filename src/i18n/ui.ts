@@ -394,6 +394,18 @@ export const translations = {
     ru: 'качественный японский бисер',
     vi: 'hạt cườm Nhật Bản chất lượng cao',
   },
+  // Preciosa
+  'materials.beads_note_czech': {
+    en: 'high-quality Czech seed beads',
+    ru: 'качественный чешский бисер',
+    vi: 'hạt cườm Séc chất lượng cao',
+  },
+  // Пара: японский и Preciosa
+  'materials.beads_note_japanese_czech': {
+    en: 'high-quality Japanese and Czech seed beads',
+    ru: 'качественный японский и чешский бисер',
+    vi: 'hạt cườm Nhật Bản và Séc chất lượng cao',
+  },
   // Toho Aiko и пара с ним
   'materials.beads_note_premium': {
     en: 'the world’s best seed beads',
